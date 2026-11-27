@@ -615,7 +615,7 @@ function Settings() {
 
 
       {/* CHANGE PASSWORD */}
-        <section className="settings-card">
+        <section className="settings-card change-password-card">
 
           <div className="settings-card-header">
             <h2 className="settings-card-title">

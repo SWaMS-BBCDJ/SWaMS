@@ -270,3 +270,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.change-password-card {
+  grid-column: 2;
+}
