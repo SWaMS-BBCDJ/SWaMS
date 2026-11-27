@@ -8,22 +8,54 @@ const TICK_COUNT = 4;
 const WIDTH = 600;
 const HEIGHT = 300;
 
+const TIME_ZONE = "Asia/Manila";
+
 function formatValue(value) {
   return Number.isInteger(value)
     ? String(value)
     : Number(value.toFixed(2));
 }
 
+// Get the current date in Philippine time
+function getPhilippineDateParts(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const values = {};
+
+  parts.forEach(({ type, value }) => {
+    values[type] = value;
+  });
+
+  return {
+    year: Number(values.year),
+    month: Number(values.month),
+    day: Number(values.day),
+  };
+}
+
+// Convert a Philippine calendar date into a UTC timestamp.
+// This makes the chart's 30-day boundary follow Philippine time.
+function getPhilippineMidnightUtc(date) {
+  const { year, month, day } = getPhilippineDateParts(date);
+
+  return Date.UTC(year, month - 1, day) - 8 * 60 * 60 * 1000;
+}
+
 // Format date and time separately using Philippine time
 function formatTime(date) {
   return {
     date: date.toLocaleDateString("en-PH", {
-      timeZone: "Asia/Manila",
+      timeZone: TIME_ZONE,
       month: "short",
       day: "numeric",
     }),
     time: date.toLocaleTimeString("en-PH", {
-      timeZone: "Asia/Manila",
+      timeZone: TIME_ZONE,
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
@@ -33,28 +65,33 @@ function formatTime(date) {
 
 function HistoricalReadings({ readings = [], parameter, label }) {
 
-  // Prepare and sort historical readings
-  const data = useMemo(
-    () =>
-      readings
-        .map((reading) => ({
-          time: new Date(
-            reading.recordedAt ??
-            reading.timestamp ??
-            reading.recorded_at ??
-            reading.created_at ??
-            reading.t
-          ),
-          value: Number(reading[parameter]),
-        }))
-        .filter(
-          (item) =>
-            Number.isFinite(item.value) &&
-            !Number.isNaN(item.time.getTime())
-        )
-        .sort((a, b) => a.time - b.time),
-    [readings, parameter]
-  );
+  // Prepare, filter, and sort the latest 30 calendar days
+  const data = useMemo(() => {
+    const today = new Date();
+
+    const endTime = getPhilippineMidnightUtc(today) + 24 * 60 * 60 * 1000;
+    const startTime = endTime - 30 * 24 * 60 * 60 * 1000;
+
+    return readings
+      .map((reading) => ({
+        time: new Date(
+          reading.recordedAt ??
+          reading.timestamp ??
+          reading.recorded_at ??
+          reading.created_at ??
+          reading.t
+        ),
+        value: Number(reading[parameter]),
+      }))
+      .filter(
+        (item) =>
+          Number.isFinite(item.value) &&
+          !Number.isNaN(item.time.getTime()) &&
+          item.time.getTime() >= startTime &&
+          item.time.getTime() < endTime
+      )
+      .sort((a, b) => a.time - b.time);
+  }, [readings, parameter]);
 
   // Dynamic Y-axis title
   const axisLabel =
@@ -267,7 +304,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
               strokeWidth="2"
             >
               <title>
-                {`${formatValue(item.value)} - ${item.time.toLocaleString()}`}
+                {`${formatValue(item.value)} - ${formatTime(item.time).date} ${formatTime(item.time).time}`}
               </title>
             </circle>
           ))}
