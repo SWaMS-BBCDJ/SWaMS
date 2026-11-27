@@ -15,6 +15,7 @@ from flask import (
     request,
 )
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
 from app import db
 from app.models import (
