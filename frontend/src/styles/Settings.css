@@ -271,6 +271,13 @@
   }
 }
 
-.change-password-card {
-  grid-column: 2;
+.settings-grid {
+  align-items: start;
+}
+
+.settings-side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
 }

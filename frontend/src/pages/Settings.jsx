@@ -48,12 +48,11 @@ function Settings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // SMS states (admin only)
+  // SMS states
   const [mobileNumber, setMobileNumber] = useState("");
   const [savingMobile, setSavingMobile] = useState(false);
   const [mobileMessage, setMobileMessage] = useState("");
   const [mobileError, setMobileError] = useState("");
-
 
   // Change Password states
   const [currentPassword, setCurrentPassword] = useState("");
@@ -63,8 +62,7 @@ function Settings() {
   const [passwordMessage, setPasswordMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-
-  // Load thresholds for both admin and operator
+  // Load thresholds
   useEffect(() => {
     async function loadThresholds() {
       try {
@@ -131,7 +129,7 @@ function Settings() {
     loadOperatorMobile();
   }, [isAdmin]);
 
-  // Save operator mobile number (admin only)
+  // Save operator mobile number
   async function saveOperatorMobile() {
     if (!isAdmin) return;
 
@@ -178,7 +176,6 @@ function Settings() {
       setSavingMobile(false);
     }
   }
-
 
   // Change the current user's password
   async function changePassword() {
@@ -237,18 +234,16 @@ function Settings() {
 
       setPasswordMessage(data.message);
 
-      // Clear password fields after successful change.
+      // Clear password fields after successful change
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-
     } catch (err) {
       setPasswordError(err.message);
     } finally {
       setSavingPassword(false);
     }
   }
-
 
   // Update threshold input
   function handleChange(parameter, field, value) {
@@ -266,7 +261,7 @@ function Settings() {
     setError("");
   }
 
-  // Save threshold settings (admin only)
+  // Save threshold settings
   async function saveThresholds(values) {
     if (!isAdmin) return;
 
@@ -352,7 +347,7 @@ function Settings() {
     }
   }
 
-  // Restore default thresholds (admin only)
+  // Restore default thresholds
   function restoreDefaults() {
     if (!isAdmin) return;
 
@@ -402,7 +397,7 @@ function Settings() {
       {/* TWO-COLUMN LAYOUT */}
       <div className="settings-grid">
 
-        {/* THRESHOLD MANAGEMENT */}
+        {/* LEFT COLUMN: THRESHOLD MANAGEMENT */}
         <section className="settings-card">
 
           <div className="settings-card-header">
@@ -434,73 +429,93 @@ function Settings() {
                   {parameter.label}
                 </h3>
 
-              <div className="settings-range-grid">
+                <div className="settings-range-grid">
 
-              <label className="settings-field">
-                <span className="settings-label">
-                  Safe Minimum ({parameter.unit})
-                </span>
-                <input
-                  className="settings-input"
-                  type="number"
-                  step="any"
-                  value={thresholds[parameter.key]?.safe_min ?? ""}
-                  disabled={!isAdmin}
-                  onChange={(e) =>
-                    handleChange(parameter.key, "safe_min", e.target.value)
-                  }
-                />
-              </label>
+                  <label className="settings-field">
+                    <span className="settings-label">
+                      Safe Minimum ({parameter.unit})
+                    </span>
 
-              <label className="settings-field">
-                <span className="settings-label">
-                  Safe Maximum ({parameter.unit})
-                </span>
-                <input
-                  className="settings-input"
-                  type="number"
-                  step="any"
-                  value={thresholds[parameter.key]?.safe_max ?? ""}
-                  disabled={!isAdmin}
-                  onChange={(e) =>
-                    handleChange(parameter.key, "safe_max", e.target.value)
-                  }
-                />
-              </label>
+                    <input
+                      className="settings-input"
+                      type="number"
+                      step="any"
+                      value={thresholds[parameter.key]?.safe_min ?? ""}
+                      disabled={!isAdmin}
+                      onChange={(e) =>
+                        handleChange(
+                          parameter.key,
+                          "safe_min",
+                          e.target.value
+                        )
+                      }
+                    />
+                  </label>
 
-              <label className="settings-field">
-                <span className="settings-label">
-                  Warning Minimum ({parameter.unit})
-                </span>
-                <input
-                  className="settings-input"
-                  type="number"
-                  step="any"
-                  value={thresholds[parameter.key]?.warning_min ?? ""}
-                  disabled={!isAdmin}
-                  onChange={(e) =>
-                    handleChange(parameter.key, "warning_min", e.target.value)
-                  }
-                />
-              </label>
+                  <label className="settings-field">
+                    <span className="settings-label">
+                      Safe Maximum ({parameter.unit})
+                    </span>
 
-              <label className="settings-field">
-                <span className="settings-label">
-                  Warning Maximum ({parameter.unit})
-                </span>
-                <input
-                  className="settings-input"
-                  type="number"
-                  step="any"
-                  value={thresholds[parameter.key]?.warning_max ?? ""}
-                  disabled={!isAdmin}
-                  onChange={(e) =>
-                    handleChange(parameter.key, "warning_max", e.target.value)
-                  }
-                />
-              </label>
+                    <input
+                      className="settings-input"
+                      type="number"
+                      step="any"
+                      value={thresholds[parameter.key]?.safe_max ?? ""}
+                      disabled={!isAdmin}
+                      onChange={(e) =>
+                        handleChange(
+                          parameter.key,
+                          "safe_max",
+                          e.target.value
+                        )
+                      }
+                    />
+                  </label>
 
-            </div>
+                  <label className="settings-field">
+                    <span className="settings-label">
+                      Warning Minimum ({parameter.unit})
+                    </span>
+
+                    <input
+                      className="settings-input"
+                      type="number"
+                      step="any"
+                      value={thresholds[parameter.key]?.warning_min ?? ""}
+                      disabled={!isAdmin}
+                      onChange={(e) =>
+                        handleChange(
+                          parameter.key,
+                          "warning_min",
+                          e.target.value
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="settings-field">
+                    <span className="settings-label">
+                      Warning Maximum ({parameter.unit})
+                    </span>
+
+                    <input
+                      className="settings-input"
+                      type="number"
+                      step="any"
+                      value={thresholds[parameter.key]?.warning_max ?? ""}
+                      disabled={!isAdmin}
+                      onChange={(e) =>
+                        handleChange(
+                          parameter.key,
+                          "warning_max",
+                          e.target.value
+                        )
+                      }
+                    />
+                  </label>
+
+                </div>
               </div>
             ))}
           </div>
@@ -540,184 +555,186 @@ function Settings() {
 
         </section>
 
-        {/* SMS SETTINGS - ADMIN AND OPERATOR */}
-        <section className="settings-card">
+        {/* RIGHT COLUMN: SMS AND PASSWORD SETTINGS */}
+        <div className="settings-side-column">
 
-          <div className="settings-card-header">
-            <h2 className="settings-card-title">
-              SMS Notification Settings
-            </h2>
+          {/* SMS SETTINGS */}
+          <section className="settings-card">
 
-            <p className="settings-card-description">
-              Configure the operator's mobile number that will
-              receive water-quality alert notifications.
-            </p>
+            <div className="settings-card-header">
+              <h2 className="settings-card-title">
+                SMS Notification Settings
+              </h2>
 
-            {!isAdmin && (
-              <p className="settings-help">
-                You have view-only access to these settings.
-                Contact an administrator to make changes.
+              <p className="settings-card-description">
+                Configure the operator's mobile number that will
+                receive water-quality alert notifications.
+              </p>
+
+              {!isAdmin && (
+                <p className="settings-help">
+                  You have view-only access to these settings.
+                  Contact an administrator to make changes.
+                </p>
+              )}
+            </div>
+
+            <div className="settings-form">
+              <label className="settings-field">
+                <span className="settings-label">
+                  Operator Mobile Number
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="tel"
+                  placeholder="+639XXXXXXXXX"
+                  value={mobileNumber}
+                  disabled={!isAdmin}
+                  onChange={(e) => {
+                    setMobileNumber(e.target.value);
+                    setMobileMessage("");
+                    setMobileError("");
+                  }}
+                />
+
+                <span className="settings-help">
+                  Use Philippine international format, for example:
+                  +639XXXXXXXXX.
+                </span>
+              </label>
+            </div>
+
+            {isAdmin && mobileMessage && (
+              <p className="settings-message settings-message-success">
+                ✓ {mobileMessage}
               </p>
             )}
-          </div>
 
-          <div className="settings-form">
-            <label className="settings-field">
-              <span className="settings-label">
-                Operator Mobile Number
-              </span>
+            {isAdmin && mobileError && (
+              <p className="settings-message settings-message-error">
+                {mobileError}
+              </p>
+            )}
 
-              <input
-                className="settings-input"
-                type="tel"
-                placeholder="+639XXXXXXXXX"
-                value={mobileNumber}
-                disabled={!isAdmin}
-                onChange={(e) => {
-                  setMobileNumber(e.target.value);
-                  setMobileMessage("");
-                  setMobileError("");
-                }}
-              />
+            {isAdmin && (
+              <div className="settings-actions">
+                <button
+                  className="settings-button settings-button-primary"
+                  onClick={saveOperatorMobile}
+                  disabled={savingMobile}
+                >
+                  {savingMobile ? "Saving..." : "Save Mobile Number"}
+                </button>
+              </div>
+            )}
 
-              <span className="settings-help">
-                Use Philippine international format, for example:
-                +639XXXXXXXXX.
-              </span>
-            </label>
-          </div>
+          </section>
 
-          {isAdmin && mobileMessage && (
-            <p className="settings-message settings-message-success">
-              ✓ {mobileMessage}
-            </p>
-          )}
+          {/* CHANGE PASSWORD */}
+          <section className="settings-card">
 
-          {isAdmin && mobileError && (
-            <p className="settings-message settings-message-error">
-              {mobileError}
-            </p>
-          )}
+            <div className="settings-card-header">
+              <h2 className="settings-card-title">
+                Change Password
+              </h2>
 
-          {isAdmin && (
+              <p className="settings-card-description">
+                Update your account password to keep your SWaMS account secure.
+              </p>
+            </div>
+
+            <div className="settings-form">
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  Current Password
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="password"
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setPasswordMessage("");
+                    setPasswordError("");
+                  }}
+                />
+              </label>
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  New Password
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="password"
+                  placeholder="Enter new password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordMessage("");
+                    setPasswordError("");
+                  }}
+                />
+
+                <span className="settings-help">
+                  Password must contain at least 8 characters.
+                </span>
+              </label>
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  Confirm New Password
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="password"
+                  placeholder="Confirm new password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPasswordMessage("");
+                    setPasswordError("");
+                  }}
+                />
+              </label>
+
+            </div>
+
+            {passwordMessage && (
+              <p className="settings-message settings-message-success">
+                ✓ {passwordMessage}
+              </p>
+            )}
+
+            {passwordError && (
+              <p className="settings-message settings-message-error">
+                {passwordError}
+              </p>
+            )}
+
             <div className="settings-actions">
               <button
+                type="button"
                 className="settings-button settings-button-primary"
-                onClick={saveOperatorMobile}
-                disabled={savingMobile}
+                onClick={changePassword}
+                disabled={savingPassword}
               >
-                {savingMobile ? "Saving..." : "Save Mobile Number"}
+                {savingPassword ? "Updating..." : "Update Password"}
               </button>
             </div>
-          )}
 
-        </section>
+          </section>
 
-
-      {/* CHANGE PASSWORD */}
-        <section className="settings-card change-password-card">
-
-          <div className="settings-card-header">
-            <h2 className="settings-card-title">
-              Change Password
-            </h2>
-
-            <p className="settings-card-description">
-              Update your account password to keep your SWaMS account secure.
-            </p>
-          </div>
-
-          <div className="settings-form">
-
-            <label className="settings-field">
-              <span className="settings-label">
-                Current Password
-              </span>
-
-              <input
-                className="settings-input"
-                type="password"
-                placeholder="Enter current password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  setPasswordMessage("");
-                  setPasswordError("");
-                }}
-              />
-            </label>
-
-            <label className="settings-field">
-              <span className="settings-label">
-                New Password
-              </span>
-
-              <input
-                className="settings-input"
-                type="password"
-                placeholder="Enter new password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  setPasswordMessage("");
-                  setPasswordError("");
-                }}
-              />
-
-              <span className="settings-help">
-                Password must contain at least 8 characters.
-              </span>
-            </label>
-
-            <label className="settings-field">
-              <span className="settings-label">
-                Confirm New Password
-              </span>
-
-              <input
-                className="settings-input"
-                type="password"
-                placeholder="Confirm new password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  setPasswordMessage("");
-                  setPasswordError("");
-                }}
-              />
-            </label>
-
-          </div>
-
-          {passwordMessage && (
-            <p className="settings-message settings-message-success">
-              ✓ {passwordMessage}
-            </p>
-          )}
-
-          {passwordError && (
-            <p className="settings-message settings-message-error">
-              {passwordError}
-            </p>
-          )}
-
-          <div className="settings-actions">
-            <button
-              type="button"
-              className="settings-button settings-button-primary"
-              onClick={changePassword}
-              disabled={savingPassword}
-            >
-              {savingPassword ? "Updating..." : "Update Password"}
-            </button>
-          </div>
-
-        </section>
-
-
+        </div>
       </div>
     </main>
   );
