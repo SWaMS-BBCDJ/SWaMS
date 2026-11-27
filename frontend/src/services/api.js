@@ -171,7 +171,7 @@ export async function getAlerts({
     params.set("from", startDate);
     params.set("to", endDate);
   } else {
-    params.set("period", "7days");
+    params.set("period", "30days");
   }
 
   return authenticatedRequest(

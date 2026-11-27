@@ -213,19 +213,10 @@ def build_alert_query(start_date=None, end_date=None, parameter=None):
 def get_alert_date_range():
 
     today = date.today()
-    period = request.args.get("period", "all").strip().lower()
+    period = request.args.get("period", "30days").strip().lower()
 
     if period == "30days":
         return today - timedelta(days=29), today, None
-    
-    if period == "today":
-        return today, today, None
-
-    if period == "7days":
-        return today - timedelta(days=6), today, None
-
-    if period == "28days":
-        return today - timedelta(days=27), today, None
 
     if period == "custom":
 
@@ -243,7 +234,7 @@ def get_alert_date_range():
 
         return start_date, end_date, None
 
-    return None, None, "Invalid period. Use today, 7days, 28days, or custom."
+    return None, None, "Invalid period. Use custom."
 
 
 def serialize_alert(incident):
@@ -343,10 +334,25 @@ def latest():
 @token_required
 def history():
 
-    rows = Reading.query.order_by(
+    today = date.today()
+
+    start_datetime = datetime.combine(
+        today - timedelta(days=29),
+        time.min,
+    )
+
+    end_datetime = datetime.combine(
+        today + timedelta(days=1),
+        time.min,
+    )
+
+    rows = Reading.query.filter(
+        Reading.timestamp >= start_datetime,
+        Reading.timestamp < end_datetime,
+    ).order_by(
         Reading.timestamp.desc(),
         Reading.id.desc(),
-    ).limit(500).all()
+    ).all()
 
     rows.reverse()
 
