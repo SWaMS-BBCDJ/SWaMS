@@ -908,12 +908,19 @@ def get_operator_account():
 
 # ==========================================
 # GET OPERATOR MOBILE NUMBER
-# ADMIN ONLY
+# ADMIN AND OPERATOR
 # ==========================================
 
 @main.get("/api/settings/operator-mobile")
-@admin_required
 def get_operator_mobile():
+
+    user, error = get_authenticated_user()
+
+    if error:
+        return error
+
+    if user.role not in ["admin", "operator"]:
+        return jsonify(message="Access denied."), 403
 
     operator, error = get_operator_account()
 
@@ -928,12 +935,19 @@ def get_operator_mobile():
 
 # ==========================================
 # UPDATE OPERATOR MOBILE NUMBER
-# ADMIN ONLY
+# ADMIN AND OPERATOR
 # ==========================================
 
 @main.put("/api/settings/operator-mobile")
-@admin_required
 def update_operator_mobile():
+
+    user, error = get_authenticated_user()
+
+    if error:
+        return error
+
+    if user.role not in ["admin", "operator"]:
+        return jsonify(message="Access denied."), 403
 
     data = request.get_json(silent=True) or {}
 

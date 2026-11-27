@@ -48,7 +48,7 @@ function Settings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // SMS states
+  // SMS states - admin and operator
   const [mobileNumber, setMobileNumber] = useState("");
   const [savingMobile, setSavingMobile] = useState(false);
   const [mobileMessage, setMobileMessage] = useState("");
@@ -62,7 +62,7 @@ function Settings() {
   const [passwordMessage, setPasswordMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-  // Load thresholds
+  // Load thresholds for admin and operator
   useEffect(() => {
     async function loadThresholds() {
       try {
@@ -97,10 +97,8 @@ function Settings() {
     loadThresholds();
   }, []);
 
-  // Load operator mobile number only for admin
+  // Load operator mobile number for both admin and operator
   useEffect(() => {
-    if (!isAdmin) return;
-
     async function loadOperatorMobile() {
       try {
         const response = await fetch(
@@ -127,12 +125,10 @@ function Settings() {
     }
 
     loadOperatorMobile();
-  }, [isAdmin]);
+  }, []);
 
-  // Save operator mobile number
+  // Save operator mobile number - admin and operator
   async function saveOperatorMobile() {
-    if (!isAdmin) return;
-
     setSavingMobile(true);
     setMobileMessage("");
     setMobileError("");
@@ -168,8 +164,10 @@ function Settings() {
         );
       }
 
-      setMobileNumber(data.mobile_number);
-      setMobileMessage(data.message);
+      setMobileNumber(data.mobile_number || number);
+      setMobileMessage(
+        data.message || "Operator mobile number updated successfully."
+      );
     } catch (err) {
       setMobileError(err.message);
     } finally {
@@ -232,9 +230,10 @@ function Settings() {
         );
       }
 
-      setPasswordMessage(data.message);
+      setPasswordMessage(
+        data.message || "Password changed successfully."
+      );
 
-      // Clear password fields after successful change
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -245,7 +244,7 @@ function Settings() {
     }
   }
 
-  // Update threshold input
+  // Update threshold input - admin only
   function handleChange(parameter, field, value) {
     if (!isAdmin) return;
 
@@ -261,7 +260,7 @@ function Settings() {
     setError("");
   }
 
-  // Save threshold settings
+  // Save threshold settings - admin only
   async function saveThresholds(values) {
     if (!isAdmin) return;
 
@@ -347,7 +346,7 @@ function Settings() {
     }
   }
 
-  // Restore default thresholds
+  // Restore default thresholds - admin only
   function restoreDefaults() {
     if (!isAdmin) return;
 
@@ -532,7 +531,6 @@ function Settings() {
             </p>
           )}
 
-          {/* ADMIN-ONLY BUTTONS */}
           {isAdmin && (
             <div className="settings-actions">
               <button
@@ -558,7 +556,7 @@ function Settings() {
         {/* RIGHT COLUMN: SMS AND PASSWORD SETTINGS */}
         <div className="settings-side-column">
 
-          {/* SMS SETTINGS */}
+          {/* SMS SETTINGS - ADMIN AND OPERATOR */}
           <section className="settings-card">
 
             <div className="settings-card-header">
@@ -570,13 +568,6 @@ function Settings() {
                 Configure the operator's mobile number that will
                 receive water-quality alert notifications.
               </p>
-
-              {!isAdmin && (
-                <p className="settings-help">
-                  You have view-only access to these settings.
-                  Contact an administrator to make changes.
-                </p>
-              )}
             </div>
 
             <div className="settings-form">
@@ -590,7 +581,6 @@ function Settings() {
                   type="tel"
                   placeholder="+639XXXXXXXXX"
                   value={mobileNumber}
-                  disabled={!isAdmin}
                   onChange={(e) => {
                     setMobileNumber(e.target.value);
                     setMobileMessage("");
@@ -605,33 +595,31 @@ function Settings() {
               </label>
             </div>
 
-            {isAdmin && mobileMessage && (
+            {mobileMessage && (
               <p className="settings-message settings-message-success">
                 ✓ {mobileMessage}
               </p>
             )}
 
-            {isAdmin && mobileError && (
+            {mobileError && (
               <p className="settings-message settings-message-error">
                 {mobileError}
               </p>
             )}
 
-            {isAdmin && (
-              <div className="settings-actions">
-                <button
-                  className="settings-button settings-button-primary"
-                  onClick={saveOperatorMobile}
-                  disabled={savingMobile}
-                >
-                  {savingMobile ? "Saving..." : "Save Mobile Number"}
-                </button>
-              </div>
-            )}
+            <div className="settings-actions">
+              <button
+                className="settings-button settings-button-primary"
+                onClick={saveOperatorMobile}
+                disabled={savingMobile}
+              >
+                {savingMobile ? "Saving..." : "Save Mobile Number"}
+              </button>
+            </div>
 
           </section>
 
-          {/* CHANGE PASSWORD */}
+          {/* CHANGE PASSWORD - ADMIN AND OPERATOR */}
           <section className="settings-card">
 
             <div className="settings-card-header">
