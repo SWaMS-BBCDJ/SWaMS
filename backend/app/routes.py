@@ -213,8 +213,11 @@ def build_alert_query(start_date=None, end_date=None, parameter=None):
 def get_alert_date_range():
 
     today = date.today()
-    period = request.args.get("period", "7days").strip().lower()
+    period = request.args.get("period", "all").strip().lower()
 
+    if period == "30days":
+        return today - timedelta(days=29), today, None
+    
     if period == "today":
         return today, today, None
 
@@ -373,39 +376,24 @@ def alerts():
 
     parameter = request.args.get("parameter", "").strip().lower()
 
-    try:
-        page = max(1, int(request.args.get("page", 1)))
-        per_page = int(request.args.get("per_page", 10))
-
-    except (TypeError, ValueError):
-        return jsonify(error="page and per_page must be integers"), 400
-
-    per_page = min(max(per_page, 1), 100)
-
     query = build_alert_query(
         start_date=start_date,
         end_date=end_date,
         parameter=parameter,
     )
 
-    total = query.count()
-
     records = query.order_by(
-    AlertIncident.detected_at.desc(),
-    AlertIncident.id.desc(),
-).offset((page - 1) * per_page).limit(per_page).all()
+        AlertIncident.detected_at.desc(),
+        AlertIncident.id.desc(),
+    ).all()
 
     return jsonify(
         alerts=[serialize_alert(alert) for alert in records],
-        total=total,
-        page=page,
-        per_page=per_page,
-        total_pages=(total + per_page - 1) // per_page,
-        period=request.args.get("period", "7days").lower(),
+        total=len(records),
+        period=request.args.get("period", "30days").lower(),
         start_date=start_date.isoformat() if start_date else None,
         end_date=end_date.isoformat() if end_date else None,
     )
-
 
 # ==========================================
 # RECEIVE SENSOR DATA FROM ESP32
