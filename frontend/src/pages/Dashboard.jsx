@@ -657,8 +657,7 @@ function Dashboard() {
       (a, b) =>
         new Date(b.detected_at).getTime() -
         new Date(a.detected_at).getTime()
-    )
-    .slice(0,5);
+    );
   }, [incidentAlerts]);
 
   /* =======================================================
