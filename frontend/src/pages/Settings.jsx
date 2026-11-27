@@ -50,9 +50,19 @@ function Settings() {
 
   // SMS states - admin and operator
   const [mobileNumber, setMobileNumber] = useState("");
+  const [mobilePassword, setMobilePassword] = useState("");
   const [savingMobile, setSavingMobile] = useState(false);
   const [mobileMessage, setMobileMessage] = useState("");
   const [mobileError, setMobileError] = useState("");
+
+  // Change Username states
+  const [newUsername, setNewUsername] = useState(
+    currentUser?.username || ""
+  );
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [usernameMessage, setUsernameMessage] = useState("");
+  const [usernameError, setUsernameError] = useState("");
 
   // Change Password states
   const [currentPassword, setCurrentPassword] = useState("");
@@ -136,6 +146,12 @@ function Settings() {
     try {
       const number = mobileNumber.trim();
 
+      if (!mobilePassword) {
+        throw new Error(
+          "Enter your current password to change the mobile number."
+        );
+      }
+
       if (!/^\+639\d{9}$/.test(number)) {
         throw new Error(
           "Enter a valid Philippine mobile number in the format +639XXXXXXXXX."
@@ -152,6 +168,7 @@ function Settings() {
           },
           body: JSON.stringify({
             mobile_number: number,
+            current_password: mobilePassword,
           }),
         }
       );
@@ -165,6 +182,7 @@ function Settings() {
       }
 
       setMobileNumber(data.mobile_number || number);
+      setMobilePassword("");
       setMobileMessage(
         data.message || "Operator mobile number updated successfully."
       );
@@ -172,6 +190,66 @@ function Settings() {
       setMobileError(err.message);
     } finally {
       setSavingMobile(false);
+    }
+  }
+
+
+  async function changeUsername() {
+    setUsernameMessage("");
+    setUsernameError("");
+
+    const username = newUsername.trim();
+
+    if (!username || !usernamePassword) {
+      setUsernameError(
+        "Enter a new username and your current password."
+      );
+      return;
+    }
+
+    if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
+      setUsernameError(
+        "Username must be 3-30 characters and may contain only letters, numbers, dots, underscores, and hyphens."
+      );
+      return;
+    }
+
+    setSavingUsername(true);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/auth/change-username`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify({
+            new_username: username,
+            current_password: usernamePassword,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to change username."
+        );
+      }
+
+      setNewUsername(data.username || username);
+      setUsernamePassword("");
+      setUsernameMessage(
+        data.message || "Username changed successfully."
+      );
+
+    } catch (err) {
+      setUsernameError(err.message);
+    } finally {
+      setSavingUsername(false);
     }
   }
 
@@ -593,6 +671,25 @@ function Settings() {
                   +639XXXXXXXXX.
                 </span>
               </label>
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  Current Password
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="password"
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                  value={mobilePassword}
+                  onChange={(e) => {
+                    setMobilePassword(e.target.value);
+                    setMobileMessage("");
+                    setMobileError("");
+                  }}
+                />
+              </label>
             </div>
 
             {mobileMessage && (
@@ -614,6 +711,91 @@ function Settings() {
                 disabled={savingMobile}
               >
                 {savingMobile ? "Saving..." : "Save Mobile Number"}
+              </button>
+            </div>
+
+          </section>
+
+          {/* CHANGE USERNAME */}
+          <section className="settings-card">
+
+            <div className="settings-card-header">
+              <h2 className="settings-card-title">
+                Change Username
+              </h2>
+
+              <p className="settings-card-description">
+                Update the username used to sign in to your SWaMS account.
+              </p>
+            </div>
+
+            <div className="settings-form">
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  New Username
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="text"
+                  placeholder="Enter new username"
+                  autoComplete="username"
+                  value={newUsername}
+                  onChange={(e) => {
+                    setNewUsername(e.target.value);
+                    setUsernameMessage("");
+                    setUsernameError("");
+                  }}
+                />
+
+                <span className="settings-help">
+                  Use 3-30 characters: letters, numbers, dots,
+                  underscores, or hyphens.
+                </span>
+              </label>
+
+              <label className="settings-field">
+                <span className="settings-label">
+                  Current Password
+                </span>
+
+                <input
+                  className="settings-input"
+                  type="password"
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                  value={usernamePassword}
+                  onChange={(e) => {
+                    setUsernamePassword(e.target.value);
+                    setUsernameMessage("");
+                    setUsernameError("");
+                  }}
+                />
+              </label>
+
+            </div>
+
+            {usernameMessage && (
+              <p className="settings-message settings-message-success">
+                ✓ {usernameMessage}
+              </p>
+            )}
+
+            {usernameError && (
+              <p className="settings-message settings-message-error">
+                {usernameError}
+              </p>
+            )}
+
+            <div className="settings-actions">
+              <button
+                type="button"
+                className="settings-button settings-button-primary"
+                onClick={changeUsername}
+                disabled={savingUsername}
+              >
+                {savingUsername ? "Updating..." : "Update Username"}
               </button>
             </div>
 

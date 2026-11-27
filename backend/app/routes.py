@@ -729,6 +729,73 @@ def change_password():
         ), 500
 
 
+# ==========================================
+# CHANGE USERNAME
+# ANY AUTHENTICATED USER
+# ==========================================
+
+@main.put("/api/auth/change-username")
+def change_username():
+
+    user, error = get_authenticated_user()
+
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+
+    current_password = data.get("current_password", "")
+    new_username = data.get("new_username", "")
+
+    if (
+        not isinstance(current_password, str)
+        or not current_password
+        or not isinstance(new_username, str)
+    ):
+        return jsonify(
+            message="New username and current password are required."
+        ), 400
+
+    new_username = new_username.strip()
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", new_username):
+        return jsonify(
+            message="Username must be 3-30 characters and may contain only letters, numbers, dots, underscores, and hyphens."
+        ), 400
+
+    if not user.check_password(current_password):
+        return jsonify(
+            message="Your current password is incorrect."
+        ), 400
+
+    existing_user = User.query.filter(
+        func.lower(User.username) == new_username.lower(),
+        User.id != user.id,
+    ).first()
+
+    if existing_user:
+        return jsonify(
+            message="That username is already taken."
+        ), 409
+
+    try:
+        user.username = new_username
+        db.session.commit()
+
+        return jsonify(
+            message="Username changed successfully. Please log in again to refresh your account details.",
+            username=user.username,
+        ), 200
+
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Username change failed for user ID %s", user.id
+        )
+        return jsonify(
+            message="Unable to change username. Please try again."
+        ), 500
+
 
 # ==========================================
 # GET THRESHOLDS
@@ -951,6 +1018,18 @@ def update_operator_mobile():
 
     data = request.get_json(silent=True) or {}
 
+    current_password = data.get("current_password", "")
+
+    if not isinstance(current_password, str) or not current_password:
+        return jsonify(
+            message="Current password is required."
+        ), 400
+
+    if not user.check_password(current_password):
+        return jsonify(
+            message="Your current password is incorrect."
+        ), 400
+
     mobile_number = str(data.get("mobile_number", "")).strip()
 
     if not re.fullmatch(r"\+639\d{9}", mobile_number):
@@ -1057,8 +1136,6 @@ def get_next_sms_command():
         }
     ), 200
 
-
-@main.post("/api/device/sms-commands/<int:command_id>/result")
 
 @main.post("/api/device/sms-commands/<int:command_id>/result")
 def update_sms_command_result(command_id):
