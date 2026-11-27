@@ -548,17 +548,34 @@ function Dashboard() {
      ======================================================= */
 
   const filteredReadings = useMemo(() => {
+    // If no date filter is selected, show the latest 30 days.
+    if (!startDate && !endDate) {
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
 
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+      thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+      return readings.filter((reading) => {
+        const timestamp = new Date(reading.recordedAt);
+
+        return (
+          !Number.isNaN(timestamp.getTime()) &&
+          timestamp >= thirtyDaysAgo &&
+          timestamp <= today
+        );
+      });
+    }
+
+    // If a date filter is selected, use the selected range.
     return readings.filter((reading) =>
-
       isWithinDateRange(
         reading.recordedAt,
         startDate,
         endDate
       )
-
     );
-
   }, [readings, startDate, endDate]);
 
 
