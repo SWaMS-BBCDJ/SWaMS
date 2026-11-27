@@ -660,6 +660,76 @@ def login():
 
 
 # ==========================================
+# CHANGE PASSWORD
+# ANY AUTHENTICATED USER
+# ==========================================
+
+@main.put("/api/auth/change-password")
+def change_password():
+
+    # Authenticate the user using the existing Bearer token.
+    user, error = get_authenticated_user()
+
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+
+    current_password = data.get("current_password", "")
+    new_password = data.get("new_password", "")
+
+    # Validate required fields.
+    if (
+        not isinstance(current_password, str)
+        or not isinstance(new_password, str)
+        or not current_password
+        or not new_password
+    ):
+        return jsonify(
+            message="Current password and new password are required."
+        ), 400
+
+    # Require at least 8 characters.
+    if len(new_password) < 8:
+        return jsonify(
+            message="New password must contain at least 8 characters."
+        ), 400
+
+    # Verify the user's current password.
+    if not user.check_password(current_password):
+        return jsonify(
+            message="Your current password is incorrect."
+        ), 400
+
+    # Prevent changing to the same password.
+    if user.check_password(new_password):
+        return jsonify(
+            message="Your new password must be different from your current password."
+        ), 400
+
+    try:
+        # Hash and save the new password.
+        user.set_password(new_password)
+        db.session.commit()
+
+        return jsonify(
+            message="Password changed successfully."
+        ), 200
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Password change failed for user ID %s", user.id
+        )
+
+        return jsonify(
+            message="Unable to change password. Please try again."
+        ), 500
+
+
+
+# ==========================================
 # GET THRESHOLDS
 # ADMIN AND OPERATOR CAN VIEW
 # ==========================================
