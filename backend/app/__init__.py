@@ -24,8 +24,7 @@ def create_app(config_class="config.Config"):
         resources={
             r"/api/*": {
                 "origins": [
-                    "https://s-wa-ms.vercel.app",
-                    "https://swams-frontend.vercel.app"
+                    "https://swams-iot.vercel.app"
                 ]
             }
         },
