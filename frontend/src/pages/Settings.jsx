@@ -585,111 +585,6 @@ function Settings() {
                 +639XXXXXXXXX.
               </span>
             </label>
-
-            
-            {/* CHANGE PASSWORD */}
-            <section className="settings-card">
-
-              <div className="settings-card-header">
-                <h2 className="settings-card-title">
-                  Change Password
-                </h2>
-
-                <p className="settings-card-description">
-                  Update your account password to keep your SWaMS account secure.
-                </p>
-              </div>
-
-              <div className="settings-form">
-
-                <label className="settings-field">
-                  <span className="settings-label">
-                    Current Password
-                  </span>
-
-                  <input
-                    className="settings-input"
-                    type="password"
-                    placeholder="Enter current password"
-                    autoComplete="current-password"
-                    value={currentPassword}
-                    onChange={(e) => {
-                      setCurrentPassword(e.target.value);
-                      setPasswordMessage("");
-                      setPasswordError("");
-                    }}
-                  />
-                </label>
-
-                <label className="settings-field">
-                  <span className="settings-label">
-                    New Password
-                  </span>
-
-                  <input
-                    className="settings-input"
-                    type="password"
-                    placeholder="Enter new password"
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(e) => {
-                      setNewPassword(e.target.value);
-                      setPasswordMessage("");
-                      setPasswordError("");
-                    }}
-                  />
-
-                  <span className="settings-help">
-                    Password must contain at least 8 characters.
-                  </span>
-                </label>
-
-                <label className="settings-field">
-                  <span className="settings-label">
-                    Confirm New Password
-                  </span>
-
-                  <input
-                    className="settings-input"
-                    type="password"
-                    placeholder="Confirm new password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      setPasswordMessage("");
-                      setPasswordError("");
-                    }}
-                  />
-                </label>
-
-              </div>
-
-              {passwordMessage && (
-                <p className="settings-message settings-message-success">
-                  ✓ {passwordMessage}
-                </p>
-              )}
-
-              {passwordError && (
-                <p className="settings-message settings-message-error">
-                  {passwordError}
-                </p>
-              )}
-
-              <div className="settings-actions">
-                <button
-                  type="button"
-                  className="settings-button settings-button-primary"
-                  onClick={changePassword}
-                  disabled={savingPassword}
-                >
-                  {savingPassword ? "Updating..." : "Update Password"}
-                </button>
-              </div>
-
-            </section>
-
           </div>
 
           {isAdmin && mobileMessage && (
@@ -717,6 +612,111 @@ function Settings() {
           )}
 
         </section>
+
+
+      {/* CHANGE PASSWORD */}
+        <section className="settings-card">
+
+          <div className="settings-card-header">
+            <h2 className="settings-card-title">
+              Change Password
+            </h2>
+
+            <p className="settings-card-description">
+              Update your account password to keep your SWaMS account secure.
+            </p>
+          </div>
+
+          <div className="settings-form">
+
+            <label className="settings-field">
+              <span className="settings-label">
+                Current Password
+              </span>
+
+              <input
+                className="settings-input"
+                type="password"
+                placeholder="Enter current password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setPasswordMessage("");
+                  setPasswordError("");
+                }}
+              />
+            </label>
+
+            <label className="settings-field">
+              <span className="settings-label">
+                New Password
+              </span>
+
+              <input
+                className="settings-input"
+                type="password"
+                placeholder="Enter new password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  setPasswordMessage("");
+                  setPasswordError("");
+                }}
+              />
+
+              <span className="settings-help">
+                Password must contain at least 8 characters.
+              </span>
+            </label>
+
+            <label className="settings-field">
+              <span className="settings-label">
+                Confirm New Password
+              </span>
+
+              <input
+                className="settings-input"
+                type="password"
+                placeholder="Confirm new password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  setPasswordMessage("");
+                  setPasswordError("");
+                }}
+              />
+            </label>
+
+          </div>
+
+          {passwordMessage && (
+            <p className="settings-message settings-message-success">
+              ✓ {passwordMessage}
+            </p>
+          )}
+
+          {passwordError && (
+            <p className="settings-message settings-message-error">
+              {passwordError}
+            </p>
+          )}
+
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="settings-button settings-button-primary"
+              onClick={changePassword}
+              disabled={savingPassword}
+            >
+              {savingPassword ? "Updating..." : "Update Password"}
+            </button>
+          </div>
+
+        </section>
+
 
       </div>
     </main>
