@@ -814,6 +814,20 @@ def get_threshold_settings():
 
     return jsonify(result), 200
 
+# ==========================================
+# GET THRESHOLDS FOR ESP32
+# ==========================================
+
+@main.get("/api/device/thresholds")
+def get_device_thresholds():
+
+    key = request.headers.get("X-Device-Key")
+
+    if key != current_app.config["DEVICE_API_KEY"]:
+        return jsonify(error="unauthorized"), 401
+
+    return jsonify(get_limits()), 200
+
 
 # ==========================================
 # UPDATE THRESHOLDS
