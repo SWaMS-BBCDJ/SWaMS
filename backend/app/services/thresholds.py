@@ -7,6 +7,8 @@ from app.models import (
     AlertIncident,
     IncidentParameter,
     Threshold,
+    User,
+    SMSCommand,
 )
 
 PARAMETERS = ("ph", "temperature", "turbidity")
@@ -142,6 +144,7 @@ def format_message(breach):
 
 
 
+
 def log_alerts(reading, breaches, db, values):
     """
     Maintain one active incident per pond.
@@ -152,6 +155,17 @@ def log_alerts(reading, breaches, db, values):
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 
+    print("\n========== SWaMS RECOVERY DEBUG ==========")
+    print(f"Pond ID: {reading.pond_id}")
+    print(f"Sensor values: {values}")
+    print(f"Breaches: {breaches}")
+
+    limits = get_limits()
+    sensors_safe = all_sensors_safe(values, limits)
+
+    print(f"All sensors safe: {sensors_safe}")
+    print(f"No breaches: {not breaches}")
+
     # Find an existing active incident for this pond.
     incident = AlertIncident.query.filter_by(
         pond_id=reading.pond_id,
@@ -161,10 +175,19 @@ def log_alerts(reading, breaches, db, values):
         AlertIncident.id.desc(),
     ).first()
 
-    # No abnormal parameters: recover the active incident.
+    print(
+        f"Active incident found: "
+        f"{incident.id if incident else 'NONE'}"
+    )
+
     # Recover only when all three sensors are confirmed safe.
-    if all_sensors_safe(values) and not breaches:
+    if sensors_safe and not breaches:
+
+        print("RECOVERY CONDITION ENTERED")
+
         if incident is not None:
+            print(f"Recovering incident ID: {incident.id}")
+
             incident.status = "RECOVERED"
             incident.last_updated_at = now
             incident.recovered_at = now
@@ -173,10 +196,57 @@ def log_alerts(reading, breaches, db, values):
                 if parameter_record.recovered_at is None:
                     parameter_record.recovered_at = now
 
+            # Find the operator's registered mobile number.
+            operator = User.query.filter_by(
+                role="operator"
+            ).filter(
+                User.mobile_number.isnot(None)
+            ).first()
+
+            if operator and operator.mobile_number:
+                print(f"Operator found: ID {operator.id}")
+                print("Operator mobile number is registered.")
+
+                message = (
+                    f"RECOVERY: Water quality at Pond {reading.pond_id} "
+                    "has returned to normal. All monitored parameters "
+                    "are within their safe ranges."
+                )
+
+                recovery_sms = SMSCommand(
+                    incident_id=incident.id,
+                    phone_number=operator.mobile_number,
+                    message=message,
+                    status="PENDING",
+                )
+
+                db.session.add(recovery_sms)
+
+                print(
+                    f"RECOVERY SMS QUEUED for incident {incident.id}"
+                )
+
+            else:
+                print(
+                    "ERROR: No operator with a registered mobile number."
+                )
+
+        else:
+            print(
+                "No active incident found. "
+                "There is nothing to recover."
+            )
+
+        print("========================================\n")
         return
 
     # Missing or invalid readings must never recover an incident.
     if not breaches:
+        print(
+            "RECOVERY NOT TRIGGERED: "
+            "At least one sensor is missing, invalid, or outside its safe range."
+        )
+        print("========================================\n")
         return
 
     # Create an incident if no active incident exists.
@@ -189,6 +259,8 @@ def log_alerts(reading, breaches, db, values):
         )
         db.session.add(incident)
         db.session.flush()
+
+        print(f"New incident created: {incident.id}")
 
     else:
         incident.last_updated_at = now
@@ -224,7 +296,6 @@ def log_alerts(reading, breaches, db, values):
             parameter_record.severity = breach["severity"].upper()
             parameter_record.direction = breach["direction"].upper()
 
-            # The parameter became abnormal again before full recovery.
             parameter_record.recovered_at = None
 
     # Mark parameters that are now safe.
@@ -232,3 +303,6 @@ def log_alerts(reading, breaches, db, values):
         if parameter_record.parameter not in active_parameters:
             if parameter_record.recovered_at is None:
                 parameter_record.recovered_at = now
+
+    print("========================================\n")
+
