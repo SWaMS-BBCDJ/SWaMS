@@ -851,13 +851,7 @@ function Dashboard() {
               <div className="sensor-chart-header">
 
                 <div className="sensor-chart-heading">
-
                   <h2>HISTORICAL READINGS</h2>
-
-                  <p>
-                    Monitor historical water quality measurements
-                  </p>
-
                 </div>
 
 
