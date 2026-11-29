@@ -247,3 +247,10 @@ class SMSCommand(db.Model):
     )
 
     sent_at = db.Column(db.DateTime, nullable=True)
+    failed_at = db.Column(db.DateTime, nullable=True)
+
+    is_immediate_retry = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+    )

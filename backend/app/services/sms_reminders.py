@@ -1,23 +1,27 @@
-
 from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import or_
 
 from app import db
 from app.models import AlertIncident, IncidentParameter, SMSCommand, User
 
 
 REMINDER_INTERVAL_MINUTES = 10
-FAILED_SMS_RETRY_MINUTES = 10
 ACK_COOLDOWN_MINUTES = 60
 
 
 def check_sms_reminders():
+
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 
-    incidents = AlertIncident.query.filter_by(status="ACTIVE").all()
+    incidents = AlertIncident.query.filter_by(
+        status="ACTIVE"
+    ).all()
 
     operator = User.query.filter_by(role="operator").first()
 
     if not operator or not operator.mobile_number:
+        print("SMS REMINDERS SKIPPED: Operator mobile number missing.")
         return
 
     for incident in incidents:
@@ -31,20 +35,15 @@ def check_sms_reminders():
         if not critical_parameters:
             continue
 
-        cooldown_ends = None
+        acknowledged = incident.acknowledged_at is not None
 
-        if incident.acknowledged_at is not None:
-            cooldown_ends = (
-                incident.acknowledged_at
-                + timedelta(minutes=ACK_COOLDOWN_MINUTES)
-            )
-
-            if now < cooldown_ends:
-                continue
-
-        # Get the most recently created SMS command for this incident.
-        latest_command = SMSCommand.query.filter_by(
-            incident_id=incident.id
+        # Select only the incident's critical alert/reminder messages.
+        latest_command = SMSCommand.query.filter(
+            SMSCommand.incident_id == incident.id,
+            or_(
+                SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
+                SMSCommand.message.like("SWaMS CRITICAL REMINDER:%"),
+            ),
         ).order_by(
             SMSCommand.created_at.desc(),
             SMSCommand.id.desc(),
@@ -53,65 +52,87 @@ def check_sms_reminders():
         if latest_command is None:
             continue
 
-        # Do not create another command while one is awaiting delivery.
+        # Never create another command while one is waiting or sending.
         if latest_command.status in ("PENDING", "SENDING"):
             continue
 
-        # RETRY: Repeat a failed SMS after 10 minutes.
+        interval_minutes = (
+            ACK_COOLDOWN_MINUTES
+            if acknowledged
+            else REMINDER_INTERVAL_MINUTES
+        )
+
+        interval = timedelta(minutes=interval_minutes)
+
+        # Handle failed attempts.
         if latest_command.status == "FAILED":
 
-            if latest_command.created_at is None:
-                continue
+            # A failed immediate retry waits for the applicable interval.
+            if latest_command.is_immediate_retry:
 
-            retry_due_at = (
-                latest_command.created_at
-                + timedelta(minutes=FAILED_SMS_RETRY_MINUTES)
-            )
-
-            # Respect the ACK cooldown and wait 10 more minutes afterward.
-            if cooldown_ends is not None:
-                retry_due_at = max(
-                    retry_due_at,
-                    cooldown_ends
-                    + timedelta(minutes=REMINDER_INTERVAL_MINUTES),
+                failure_time = (
+                    latest_command.failed_at
+                    or latest_command.created_at
                 )
 
-            if now < retry_due_at:
+                if failure_time is None:
+                    continue
+
+                retry_due_at = failure_time + interval
+
+                if now < retry_due_at:
+                    continue
+
+                retry_command = SMSCommand(
+                    incident_id=incident.id,
+                    phone_number=latest_command.phone_number,
+                    message=latest_command.message,
+                    status="PENDING",
+                    is_immediate_retry=False,
+                )
+
+                db.session.add(retry_command)
+
+                print(
+                    f"SCHEDULED FAILED SMS RETRY QUEUED: "
+                    f"INC-{incident.id:03d} "
+                    f"ACKNOWLEDGED={acknowledged}"
+                )
+
                 continue
 
+            # Handles older failed records or failures not followed
+            # by an immediate retry.
             retry_command = SMSCommand(
                 incident_id=incident.id,
                 phone_number=latest_command.phone_number,
                 message=latest_command.message,
                 status="PENDING",
+                is_immediate_retry=True,
             )
 
             db.session.add(retry_command)
 
             print(
-                f"FAILED SMS RETRY QUEUED: INC-{incident.id:03d}"
+                f"IMMEDIATE SMS RETRY QUEUED BY SCHEDULER: "
+                f"INC-{incident.id:03d}"
             )
 
             continue
 
-        # Normal reminder schedule after a successful SMS.
+        # Only successful SMS commands can start a normal reminder timer.
         if latest_command.status != "SENT":
             continue
 
         if latest_command.sent_at is None:
             continue
 
-        reminder_due_at = (
-            latest_command.sent_at
-            + timedelta(minutes=REMINDER_INTERVAL_MINUTES)
-        )
+        reminder_due_at = latest_command.sent_at + interval
 
-        if cooldown_ends is not None:
-            reminder_due_at = max(
-                reminder_due_at,
-                cooldown_ends
-                + timedelta(minutes=REMINDER_INTERVAL_MINUTES),
-            )
+        # If ACK happened after the previous SMS, respect the ACK cooldown.
+        if acknowledged:
+            ack_due_at = incident.acknowledged_at + interval
+            reminder_due_at = max(reminder_due_at, ack_due_at)
 
         if now < reminder_due_at:
             continue
@@ -126,12 +147,15 @@ def check_sms_reminders():
             phone_number=operator.mobile_number,
             message=message,
             status="PENDING",
+            is_immediate_retry=False,
         )
 
         db.session.add(reminder)
 
         print(
-            f"CRITICAL REMINDER QUEUED: INC-{incident.id:03d}"
+            f"CRITICAL REMINDER QUEUED: "
+            f"INC-{incident.id:03d} "
+            f"ACKNOWLEDGED={acknowledged}"
         )
 
     db.session.commit()

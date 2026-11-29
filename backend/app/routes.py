@@ -1190,24 +1190,67 @@ def update_sms_command_result(command_id):
             status=command.status,
         ), 200
 
-    # Reject conflicting results or commands in an unexpected state.
+    # Only accept results for commands currently being sent.
     if command.status != "SENDING":
-        return jsonify(error="conflicting or invalid command result"), 409
+        return jsonify(
+            error="conflicting or invalid command result"
+        ), 409
 
+    now = datetime.utcnow()
     command.status = result
 
     if result == "SENT":
-        command.sent_at = datetime.utcnow()
+        command.sent_at = now
+        command.failed_at = None
 
-    db.session.commit()
+    elif result == "FAILED":
+        command.failed_at = now
+
+        # Only incident-related critical alerts and reminders
+        # receive an immediate retry.
+        is_critical_incident_sms = (
+            command.incident_id is not None
+            and (
+                command.message.startswith("SWaMS CRITICAL ALERT:")
+                or command.message.startswith("SWaMS CRITICAL REMINDER:")
+            )
+        )
+
+        # Do not immediately retry an immediate retry.
+        if (
+            is_critical_incident_sms
+            and not command.is_immediate_retry
+        ):
+            retry_command = SMSCommand(
+                incident_id=command.incident_id,
+                phone_number=command.phone_number,
+                message=command.message,
+                status="PENDING",
+                is_immediate_retry=True,
+            )
+
+            db.session.add(retry_command)
+
+            print(
+                f"IMMEDIATE SMS RETRY QUEUED: "
+                f"INC-{command.incident_id:03d}"
+            )
+
+    try:
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Failed to save SMS command result"
+        )
+        return jsonify(error="failed to save SMS result"), 500
 
     return jsonify(
         message="SMS command result saved",
         command_id=command.id,
         status=command.status,
     ), 200
-
-
 # ==========================================
 # RECEIVE INCOMING SMS ACKNOWLEDGMENT
 # ==========================================
