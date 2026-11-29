@@ -13,7 +13,7 @@ const TIME_ZONE = "Asia/Manila";
 function formatValue(value) {
   return Number.isInteger(value)
     ? String(value)
-    : Number(value.toFixed(2));
+    : Number(Number(value).toFixed(2));
 }
 
 // Get the current date in Philippine time
@@ -39,14 +39,13 @@ function getPhilippineDateParts(date) {
 }
 
 // Convert a Philippine calendar date into a UTC timestamp.
-// This makes the chart's 30-day boundary follow Philippine time.
 function getPhilippineMidnightUtc(date) {
   const { year, month, day } = getPhilippineDateParts(date);
 
   return Date.UTC(year, month - 1, day) - 8 * 60 * 60 * 1000;
 }
 
-// Format date and time separately using Philippine time
+// Format date and time using Philippine time
 function formatTime(date) {
   return {
     date: date.toLocaleDateString("en-PH", {
@@ -63,14 +62,22 @@ function formatTime(date) {
   };
 }
 
-function HistoricalReadings({ readings = [], parameter, label }) {
+function HistoricalReadings({
+  readings = [],
+  parameter,
+  label,
+}) {
 
   // Prepare, filter, and sort the latest 30 calendar days
   const data = useMemo(() => {
     const today = new Date();
 
-    const endTime = getPhilippineMidnightUtc(today) + 24 * 60 * 60 * 1000;
-    const startTime = endTime - 30 * 24 * 60 * 60 * 1000;
+    const endTime =
+      getPhilippineMidnightUtc(today) +
+      24 * 60 * 60 * 1000;
+
+    const startTime =
+      endTime - 30 * 24 * 60 * 60 * 1000;
 
     return readings
       .map((reading) => ({
@@ -106,7 +113,10 @@ function HistoricalReadings({ readings = [], parameter, label }) {
   if (data.length === 0) {
     return (
       <div className="chart-panel">
-        <div className="chart-label">{label}</div>
+        <div className="chart-label">
+          {label}
+        </div>
+
         <div className="chart-no-data">
           NO DATA AVAILABLE
         </div>
@@ -171,34 +181,64 @@ function HistoricalReadings({ readings = [], parameter, label }) {
     (_, i) => min + (range * i) / (TICK_COUNT - 1)
   );
 
-  // Generate distinct X-axis labels
-  const labelIndices =
-    data.length === 1
-      ? [0]
-      : [
-          0,
-          Math.floor((data.length - 1) / 2),
-          data.length - 1,
-        ];
+  // Group readings by actual Philippine calendar date
+  const dailyReadings = new Map();
 
-  const xLabels = [];
-  const usedLabels = new Set();
+  data.forEach((item) => {
+    const dateKey = item.time.toLocaleDateString("en-CA", {
+      timeZone: TIME_ZONE,
+    });
 
-  labelIndices.forEach((index) => {
-    const item = data[index];
-    const formatted = formatTime(item.time);
-    const uniqueKey = `${formatted.date} ${formatted.time}`;
-
-    if (!usedLabels.has(uniqueKey)) {
-      usedLabels.add(uniqueKey);
-
-      xLabels.push({
-        item,
-        date: formatted.date,
-        time: formatted.time,
-        index,
+    if (!dailyReadings.has(dateKey)) {
+      dailyReadings.set(dateKey, {
+        first: item.time,
+        last: item.time,
       });
+    } else {
+      dailyReadings.get(dateKey).last = item.time;
     }
+  });
+
+  const allDates = Array.from(dailyReadings.entries());
+
+  // Display up to seven evenly distributed date labels
+  const labelCount = Math.min(7, allDates.length);
+
+  const labelIndices =
+    labelCount === 1
+      ? [0]
+      : Array.from(
+          { length: labelCount },
+          (_, i) =>
+            Math.round(
+              (i * (allDates.length - 1)) /
+                (labelCount - 1)
+            )
+        );
+
+  const xLabels = labelIndices.map((index) => {
+    const [dateKey, readingsForDate] = allDates[index];
+
+    // Position the label near the middle of that day's readings
+    const midpoint = new Date(
+      (
+        readingsForDate.first.getTime() +
+        readingsForDate.last.getTime()
+      ) / 2
+    );
+
+    const date = new Date(
+      `${dateKey}T12:00:00+08:00`
+    ).toLocaleDateString("en-PH", {
+      timeZone: TIME_ZONE,
+      month: "short",
+      day: "numeric",
+    });
+
+    return {
+      time: midpoint,
+      date,
+    };
   });
 
   return (
@@ -245,24 +285,18 @@ function HistoricalReadings({ readings = [], parameter, label }) {
             </g>
           ))}
 
-          {/* X-axis labels: Date above Time */}
-          {xLabels.map(({ item, date, time, index }) => (
+          {/* X-axis labels: actual Philippine dates */}
+          {xLabels.map(({ time, date }, index) => (
             <g
-              key={`${item.time.getTime()}-${index}`}
-              transform={`translate(${getX(item.time)}, ${height - 35})`}
+              key={`${date}-${index}`}
+              transform={`translate(${getX(time)}, ${height - 35})`}
             >
               <text
                 textAnchor="middle"
                 fontSize="11"
                 fill="#64748B"
               >
-                <tspan x="0" dy="0">
-                  {date}
-                </tspan>
-
-                <tspan x="0" dy="15">
-                  {time}
-                </tspan>
+                {date}
               </text>
             </g>
           ))}
@@ -293,21 +327,25 @@ function HistoricalReadings({ readings = [], parameter, label }) {
           )}
 
           {/* Individual historical readings */}
-          {data.map((item, index) => (
-            <circle
-              key={`${parameter}-${item.time.getTime()}-${index}`}
-              cx={getX(item.time)}
-              cy={getY(item.value)}
-              r="4"
-              fill="#FFFFFF"
-              stroke="#28734D"
-              strokeWidth="2"
-            >
-              <title>
-                {`${formatValue(item.value)} - ${formatTime(item.time).date} ${formatTime(item.time).time}`}
-              </title>
-            </circle>
-          ))}
+          {data.map((item, index) => {
+            const formatted = formatTime(item.time);
+
+            return (
+              <circle
+                key={`${parameter}-${item.time.getTime()}-${index}`}
+                cx={getX(item.time)}
+                cy={getY(item.value)}
+                r="4"
+                fill="#FFFFFF"
+                stroke="#28734D"
+                strokeWidth="2"
+              >
+                <title>
+                  {`${formatValue(item.value)} - ${formatted.date} ${formatted.time}`}
+                </title>
+              </circle>
+            );
+          })}
 
         </svg>
 
