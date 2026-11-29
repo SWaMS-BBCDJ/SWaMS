@@ -104,11 +104,6 @@ function OperatorMobileSettings() {
         <h2 className="settings-card-title">
           SMS Notification Settings
         </h2>
-
-        <p className="settings-card-description">
-          Configure the operator's mobile number that will
-          receive water-quality alert notifications.
-        </p>
       </div>
 
       <div className="settings-form">

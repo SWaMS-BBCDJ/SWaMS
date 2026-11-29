@@ -88,10 +88,6 @@ function ChangePassword() {
         <h2 className="settings-card-title">
           Change Password
         </h2>
-
-        <p className="settings-card-description">
-          Update your account password to keep your SWaMS account secure.
-        </p>
       </div>
 
       <div className="settings-form">

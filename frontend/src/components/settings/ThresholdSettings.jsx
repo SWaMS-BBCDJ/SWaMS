@@ -200,7 +200,6 @@ function ThresholdSettings({ isAdmin }) {
 
         {!isAdmin && (
           <p className="settings-help">
-            You have view-only access to these settings.
             Contact an administrator to make changes.
           </p>
         )}

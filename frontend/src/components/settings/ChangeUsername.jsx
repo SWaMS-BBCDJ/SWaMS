@@ -78,10 +78,6 @@ function ChangeUsername() {
         <h2 className="settings-card-title">
           Change Username
         </h2>
-
-        <p className="settings-card-description">
-          Update the username used to sign in to your SWaMS account.
-        </p>
       </div>
 
       <div className="settings-form">
@@ -102,11 +98,6 @@ function ChangeUsername() {
               setUsernameError("");
             }}
           />
-
-          <span className="settings-help">
-            Use 3-30 characters: letters, numbers, dots,
-            underscores, or hyphens.
-          </span>
         </label>
 
         <label className="settings-field">
