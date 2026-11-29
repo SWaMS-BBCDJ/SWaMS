@@ -78,11 +78,14 @@ def queue_initial_critical_sms(incident, breaches):
         print("SMS NOT QUEUED: Operator mobile number is missing.")
         return
 
+    
     message = (
-        f"SWaMS CRITICAL ALERT: Incident INC-{incident.id:03d} "
-        "is still active. Check the SWaMS dashboard. "
+        f"SWaMS CRITICAL ALERT: A NEW critical water quality "
+        f"incident INC-{incident.id:03d} has been detected. "
+        "Please check the SWaMS dashboard immediately. "
         f"Reply ACK INC-{incident.id:03d} to acknowledge."
     )
+
 
     command = SMSCommand(
         incident_id=incident.id,
