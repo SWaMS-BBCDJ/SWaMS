@@ -30,7 +30,12 @@ from app.models import (
     SMSCommand,
     Threshold,
 )
-from app.services.thresholds import evaluate, log_alerts, get_limits
+from app.services.thresholds import ( 
+    evaluate, 
+    log_alerts,
+    get_limits, 
+    log_sensor_event, 
+)
 
 
 main = Blueprint("main", __name__)
@@ -431,37 +436,148 @@ def ingest():
     if key != current_app.config["DEVICE_API_KEY"]:
         return jsonify(error="unauthorized"), 401
 
+    
     data = request.get_json(silent=True) or {}
 
-    try:
-        ph = float(data["ph"])
-        temperature = float(data["temperature"])
-        turbidity = float(data["turbidity"])
+    # ==========================================
+    # VALIDATE SENSOR READINGS
+    # AND RECORD INVALID SENSOR EVENTS
+    # ==========================================
 
-    except (KeyError, TypeError, ValueError):
+    sensor_rules = {
+        "ph": {
+            "minimum": 0,
+            "maximum": 14,
+        },
+        "temperature": {
+            "minimum": -10,
+            "maximum": 60,
+        },
+        "turbidity": {
+            "minimum": 0,
+            "maximum": None,
+        },
+    }
+
+    sensor_values = {}
+    invalid_sensors = []
+
+    for parameter, rules in sensor_rules.items():
+
+        raw_value = data.get(parameter)
+
+        # Missing sensor value
+        if raw_value is None:
+            invalid_sensors.append({
+                "parameter": parameter,
+                "value": None,
+                "event_type": "SENSOR_FAILURE",
+                "message": (
+                    f"SENSOR FAILURE: {parameter} "
+                    "sensor did not provide a reading."
+                ),
+            })
+            continue
+
+        # Convert sensor value to a number
+        try:
+            value = float(raw_value)
+
+        except (TypeError, ValueError):
+            invalid_sensors.append({
+                "parameter": parameter,
+                "value": raw_value,
+                "event_type": "INVALID_READING",
+                "message": (
+                    f"INVALID READING: {parameter} "
+                    "sensor returned a non-numeric value."
+                ),
+            })
+            continue
+
+        # Reject NaN and infinity
+        if not math.isfinite(value):
+            invalid_sensors.append({
+                "parameter": parameter,
+                "value": raw_value,
+                "event_type": "INVALID_READING",
+                "message": (
+                    f"INVALID READING: {parameter} "
+                    "sensor returned a non-finite value."
+                ),
+            })
+            continue
+
+        # DS18B20 disconnected/error sentinel
+        if parameter == "temperature" and value == -127:
+            invalid_sensors.append({
+                "parameter": parameter,
+                "value": value,
+                "event_type": "SENSOR_FAILURE",
+                "message": (
+                    "SENSOR FAILURE: DS18B20 returned "
+                    "-127°C error value."
+                ),
+            })
+            continue
+
+        # Check physical sensor range
+        minimum = rules["minimum"]
+        maximum = rules["maximum"]
+
+        if value < minimum or (
+            maximum is not None and value > maximum
+        ):
+            invalid_sensors.append({
+                "parameter": parameter,
+                "value": value,
+                "event_type": "INVALID_READING",
+                "message": (
+                    f"INVALID READING: {parameter} "
+                    f"value {value} is outside its "
+                    "physical range."
+                ),
+            })
+            continue
+
+        sensor_values[parameter] = value
+
+    # Save invalid readings before rejecting the upload
+    if invalid_sensors:
+
+        try:
+            for event in invalid_sensors:
+                log_sensor_event(
+                    db,
+                    event["parameter"],
+                    event["value"],
+                    event["event_type"],
+                    event["message"],
+                )
+
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+
+            current_app.logger.exception(
+                "Failed to save invalid sensor events"
+            )
+
+            return jsonify(
+                error="Failed to save sensor error logs"
+            ), 500
+
         return jsonify(
-            error="ph, temperature and turbidity are required numbers"
+            error="Invalid sensor readings detected",
+            invalid_sensors=invalid_sensors,
         ), 400
 
-    if not all(math.isfinite(value) for value in (
-        ph, temperature, turbidity
-    )):
-        return jsonify(
-            error="sensor values must be finite numbers"
-        ), 400
+    # All three sensor readings passed validation
+    ph = sensor_values["ph"]
+    temperature = sensor_values["temperature"]
+    turbidity = sensor_values["turbidity"]
 
-    if not 0 <= ph <= 14:
-        return jsonify(error="ph out of physical range"), 400
-
-    if not -10 <= temperature <= 60:
-        return jsonify(
-            error="temperature out of physical range"
-        ), 400
-
-    if turbidity < 0:
-        return jsonify(
-            error="turbidity cannot be negative"
-        ), 400
 
     pond = Pond.query.first()
 

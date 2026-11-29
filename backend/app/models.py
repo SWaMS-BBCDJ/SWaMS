@@ -55,13 +55,29 @@ class Threshold(db.Model):
 
 class AlertLog(db.Model):
     __tablename__ = "alert_logs"
+
     id = db.Column(db.Integer, primary_key=True)
-    reading_id = db.Column(db.Integer, db.ForeignKey("hourly_readings.id"))
+
+    reading_id = db.Column(
+        db.Integer,
+        db.ForeignKey("hourly_readings.id"),
+        nullable=True
+    )
+
     parameter = db.Column(db.String(20))
     value = db.Column(db.Float)
     message = db.Column(db.String(255))
-    sent_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    event_type = db.Column(
+        db.String(30),
+        nullable=False,
+        default="ABNORMAL_READING"
+    )
+
+    sent_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow
+    )
 
 
 from werkzeug.security import generate_password_hash, check_password_hash
