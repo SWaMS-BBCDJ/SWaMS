@@ -37,21 +37,58 @@ main = Blueprint("main", __name__)
 
 
 def queue_initial_critical_sms(incident, breaches):
-    """Queue one initial SMS when a new critical incident starts."""
+    """
+    Send an initial critical SMS, then reminders:
+    - Every 10 minutes while unacknowledged.
+    - One hour after acknowledgment.
+    - Every 10 minutes again after the cooldown expires.
+    """
 
-    if not any(
-        breach.get("severity", "").lower() == "critical"
-        for breach in breaches
-    ):
-        return
+    now = datetime.utcnow()
 
-    existing_command = SMSCommand.query.filter(
+    # Find previous critical notifications for this incident.
+    commands = SMSCommand.query.filter(
         SMSCommand.incident_id == incident.id,
         SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
-    ).first()
+    ).order_by(
+        SMSCommand.created_at.desc(),
+        SMSCommand.id.desc(),
+    ).all()
 
-    if existing_command:
+    # Only start this notification cycle when a critical breach occurs.
+    # Once started, continue reminders while this incident is active.
+    has_critical_breach = any(
+        breach.get("severity", "").lower() == "critical"
+        for breach in breaches
+    )
+
+    if not commands and not has_critical_breach:
         return
+
+    # Never queue another message while one is already being processed.
+    if any(command.status in ("PENDING", "SENDING") for command in commands):
+        return
+
+    # If acknowledged, wait one hour from the acknowledgment.
+    if incident.acknowledged_at is not None:
+        cooldown_ends = incident.acknowledged_at + timedelta(hours=1)
+
+        if now < cooldown_ends:
+            return
+
+    # If not acknowledged, wait 10 minutes after the last notification
+    # attempt before sending another reminder.
+    elif commands:
+        latest_command = commands[0]
+
+        last_attempt = (
+            latest_command.sent_at
+            if latest_command.status == "SENT" and latest_command.sent_at
+            else latest_command.created_at
+        )
+
+        if last_attempt and now < last_attempt + timedelta(minutes=10):
+            return
 
     operator = User.query.filter_by(role="operator").first()
 
@@ -61,8 +98,8 @@ def queue_initial_critical_sms(incident, breaches):
 
     message = (
         f"SWaMS CRITICAL ALERT: Incident INC-{incident.id:03d} "
-        "detected. Check the SWaMS dashboard. "
-        "Reply ACK to acknowledge."
+        "is still active. Check the SWaMS dashboard. "
+        f"Reply ACK INC-{incident.id:03d} to acknowledge."
     )
 
     command = SMSCommand(
@@ -74,6 +111,14 @@ def queue_initial_critical_sms(incident, breaches):
 
     db.session.add(command)
 
+    # The one-hour cooldown has ended. This new reminder begins
+    # another unacknowledged cycle.
+    if incident.acknowledged_at is not None:
+        incident.acknowledged_at = None
+
+    print(
+        f"CRITICAL SMS QUEUED: INC-{incident.id:03d}"
+    )
 
 # ==========================================
 # USER AUTHORIZATION
@@ -1190,6 +1235,10 @@ def update_sms_command_result(command_id):
     ), 200
 
 
+# ==========================================
+# RECEIVE INCOMING SMS ACKNOWLEDGMENT
+# ==========================================
+
 @main.post("/api/device/sms/receive")
 def receive_incoming_sms():
 
@@ -1206,16 +1255,25 @@ def receive_incoming_sms():
     if not sender or not message:
         return jsonify(error="sender and message are required"), 400
 
-    # Accept only ACK
-    if message != "ACK":
-        return jsonify(error="unsupported SMS command"), 400
+    # Accept ACK followed by a specific incident number.
+    match = re.fullmatch(r"ACK\s+INC-(\d+)", message)
 
-    operator = User.query.filter_by(role="operator").first()
+    if not match:
+        return jsonify(
+            error="invalid command. Use ACK INC-001."
+        ), 400
 
-    if not operator or not operator.mobile_number:
+    incident_id = int(match.group(1))
+
+    operator, error = get_operator_account()
+
+    if error:
+        return error
+
+    if not operator.mobile_number:
         return jsonify(error="operator number not configured"), 409
 
-    # Normalize phone numbers before comparing
+    # Normalize phone numbers before comparing.
     sender_number = re.sub(r"\D", "", sender)
     operator_number = re.sub(r"\D", "", operator.mobile_number)
 
@@ -1228,21 +1286,21 @@ def receive_incoming_sms():
     if sender_number != operator_number:
         return jsonify(error="unauthorized sender"), 403
 
-    # Find the latest active incident
-    incident = AlertIncident.query.filter_by(
-        status="ACTIVE"
-    ).order_by(
-        AlertIncident.detected_at.desc()
-    ).first()
+    # Find the exact incident specified in the SMS.
+    incident = db.session.get(AlertIncident, incident_id)
 
     if incident is None:
-        return jsonify(error="no active incident to acknowledge"), 404
+        return jsonify(error="incident not found"), 404
 
-    # Avoid resetting the cooldown on repeated ACK messages
+    if incident.status != "ACTIVE":
+        return jsonify(error="incident is no longer active"), 409
+
+    # Do not reset the one-hour cooldown for duplicate ACK messages.
     if incident.acknowledged_at is not None:
         return jsonify(
             message="incident already acknowledged",
             incident_id=incident.id,
+            acknowledged_at=incident.acknowledged_at.isoformat(),
         ), 200
 
     incident.acknowledged_at = datetime.utcnow()
