@@ -36,60 +36,37 @@ from app.services.thresholds import evaluate, log_alerts, get_limits
 main = Blueprint("main", __name__)
 
 
+
 def queue_initial_critical_sms(incident, breaches):
     """
-    Send an initial critical SMS, then reminders:
-    - Every 10 minutes while unacknowledged.
-    - One hour after acknowledgment.
-    - Every 10 minutes again after the cooldown expires.
+    Queue only the initial critical SMS for an incident.
+
+    Recurring reminders are handled by sms_reminders.py.
     """
 
-    now = datetime.utcnow()
-
-    # Find previous critical notifications for this incident.
-    commands = SMSCommand.query.filter(
-        SMSCommand.incident_id == incident.id,
-        SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
-    ).order_by(
-        SMSCommand.created_at.desc(),
-        SMSCommand.id.desc(),
-    ).all()
-
-    # Only start this notification cycle when a critical breach occurs.
-    # Once started, continue reminders while this incident is active.
+    # Only queue an initial SMS when a critical breach exists.
     has_critical_breach = any(
         breach.get("severity", "").lower() == "critical"
         for breach in breaches
     )
 
-    if not commands and not has_critical_breach:
+    if not has_critical_breach:
         return
 
-    # Never queue another message while one is already being processed.
-    if any(command.status in ("PENDING", "SENDING") for command in commands):
-        return
+    # Check whether an initial critical SMS already exists.
+    existing_command = SMSCommand.query.filter(
+        SMSCommand.incident_id == incident.id,
+        SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
+    ).first()
 
-    # If acknowledged, wait one hour from the acknowledgment.
-    if incident.acknowledged_at is not None:
-        cooldown_ends = incident.acknowledged_at + timedelta(hours=1)
-
-        if now < cooldown_ends:
-            return
-
-    # If not acknowledged, wait 10 minutes after the last notification
-    # attempt before sending another reminder.
-    elif commands:
-        latest_command = commands[0]
-
-        last_attempt = (
-            latest_command.sent_at
-            if latest_command.status == "SENT" and latest_command.sent_at
-            else latest_command.created_at
+    if existing_command:
+        print(
+            f"INITIAL CRITICAL SMS ALREADY EXISTS: "
+            f"INC-{incident.id:03d}"
         )
+        return
 
-        if last_attempt and now < last_attempt + timedelta(minutes=10):
-            return
-
+    # Find the operator's registered mobile number.
     operator = User.query.filter_by(role="operator").first()
 
     if not operator or not operator.mobile_number:
@@ -111,14 +88,10 @@ def queue_initial_critical_sms(incident, breaches):
 
     db.session.add(command)
 
-    # The one-hour cooldown has ended. This new reminder begins
-    # another unacknowledged cycle.
-    if incident.acknowledged_at is not None:
-        incident.acknowledged_at = None
-
     print(
-        f"CRITICAL SMS QUEUED: INC-{incident.id:03d}"
+        f"INITIAL CRITICAL SMS QUEUED: INC-{incident.id:03d}"
     )
+
 
 # ==========================================
 # USER AUTHORIZATION

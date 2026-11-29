@@ -1,3 +1,4 @@
+
 import math
 
 """Threshold evaluation - business logic behind alerts and suitability."""
@@ -93,6 +94,7 @@ def evaluate(values, limits=None):
 
     return breaches
 
+
 def all_sensors_safe(values, limits=None):
     """
     Return True only when all three sensor readings are valid
@@ -141,8 +143,6 @@ def format_message(breach):
         f"{breach['direction']} - safe range is "
         f"{breach['safe_min']}-{breach['safe_max']}{unit}"
     )
-
-
 
 
 def log_alerts(reading, breaches, db, values):
@@ -207,28 +207,44 @@ def log_alerts(reading, breaches, db, values):
                 print(f"Operator found: ID {operator.id}")
                 print("Operator mobile number is registered.")
 
-                message = (
-                    f"RECOVERY: Water quality at Pond {reading.pond_id} "
-                    "has returned to normal. All monitored parameters "
-                    "are within their safe ranges."
-                )
+                # Check whether a recovery SMS already exists.
+                existing_recovery_sms = SMSCommand.query.filter(
+                    SMSCommand.incident_id == incident.id,
+                    SMSCommand.message.like("RECOVERY:%"),
+                ).first()
 
-                recovery_sms = SMSCommand(
-                    incident_id=incident.id,
-                    phone_number=operator.mobile_number,
-                    message=message,
-                    status="PENDING",
-                )
+                if existing_recovery_sms:
+                    print(
+                        f"RECOVERY SMS ALREADY EXISTS: "
+                        f"INC-{incident.id:03d}"
+                    )
 
-                db.session.add(recovery_sms)
+                else:
+                    message = (
+                        f"RECOVERY: Water quality at Pond "
+                        f"{reading.pond_id} has returned to normal. "
+                        "All monitored parameters are within "
+                        "their safe ranges."
+                    )
 
-                print(
-                    f"RECOVERY SMS QUEUED for incident {incident.id}"
-                )
+                    recovery_sms = SMSCommand(
+                        incident_id=incident.id,
+                        phone_number=operator.mobile_number,
+                        message=message,
+                        status="PENDING",
+                    )
+
+                    db.session.add(recovery_sms)
+
+                    print(
+                        f"RECOVERY SMS QUEUED for incident "
+                        f"{incident.id}"
+                    )
 
             else:
                 print(
-                    "ERROR: No operator with a registered mobile number."
+                    "ERROR: No operator with a registered "
+                    "mobile number."
                 )
 
         else:
@@ -244,7 +260,8 @@ def log_alerts(reading, breaches, db, values):
     if not breaches:
         print(
             "RECOVERY NOT TRIGGERED: "
-            "At least one sensor is missing, invalid, or outside its safe range."
+            "At least one sensor is missing, invalid, "
+            "or outside its safe range."
         )
         print("========================================\n")
         return
@@ -305,4 +322,3 @@ def log_alerts(reading, breaches, db, values):
                 parameter_record.recovered_at = now
 
     print("========================================\n")
-
