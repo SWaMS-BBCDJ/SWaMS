@@ -316,25 +316,13 @@ def latest():
             message="no live data yet",
         ), 404
 
-    # Re-evaluate the latest SAVED reading against the current thresholds.
-    # Do not hardcode is_anomalous=False: a valid reading can still be outside
-    # the configured safe range.
-    values = {
-        "ph": reading.ph,
-        "temperature": reading.temperature,
-        "turbidity": reading.turbidity,
-    }
-    breaches = evaluate(values)
-
     return jsonify(
         ph=reading.ph,
         temperature=reading.temperature,
         turbidity=reading.turbidity,
         timestamp=reading.timestamp.isoformat() + "Z",
-        is_anomalous=bool(breaches),
-        breaches=breaches,
-        alerts=[breach.get("parameter") for breach in breaches],
-    ), 200
+        is_anomalous=False,
+    )
 
 
 
@@ -444,47 +432,18 @@ def ingest():
             error="sensor values must be finite numbers"
         ), 400
 
-    # Physical validity checks are intentionally separate from water-quality
-    # thresholds. A valid but unsafe reading (for example pH 9.5) must be
-    # saved and evaluated as a breach. An impossible sensor value (for example
-    # pH 15.46) is rejected as a SENSOR ERROR and must not be treated as a
-    # trustworthy water-quality measurement.
     if not 0 <= ph <= 14:
-        current_app.logger.warning(
-            "Rejected sensor payload: pH %.3f is outside physical range 0-14", ph
-        )
-        return jsonify(
-            error="pH reading is outside the physical range (0-14)",
-            code="INVALID_SENSOR_READING",
-            sensor="ph",
-            received_value=ph,
-            dashboard_status="SENSOR_ERROR",
-        ), 422
+        return jsonify(error="ph out of physical range"), 400
 
     if not -10 <= temperature <= 60:
-        current_app.logger.warning(
-            "Rejected sensor payload: temperature %.3f is outside physical range",
-            temperature,
-        )
         return jsonify(
-            error="temperature reading is outside the physical range (-10 to 60 C)",
-            code="INVALID_SENSOR_READING",
-            sensor="temperature",
-            received_value=temperature,
-            dashboard_status="SENSOR_ERROR",
-        ), 422
+            error="temperature out of physical range"
+        ), 400
 
     if turbidity < 0:
-        current_app.logger.warning(
-            "Rejected sensor payload: turbidity %.3f is negative", turbidity
-        )
         return jsonify(
-            error="turbidity reading cannot be negative",
-            code="INVALID_SENSOR_READING",
-            sensor="turbidity",
-            received_value=turbidity,
-            dashboard_status="SENSOR_ERROR",
-        ), 422
+            error="turbidity cannot be negative"
+        ), 400
 
     pond = Pond.query.first()
 
@@ -1133,19 +1092,8 @@ def queue_sensor_alert_sms():
     if not operator.mobile_number:
         return jsonify(error="operator mobile number is missing"), 409
 
-    # Link the device-generated SMS to the currently active incident when one
-    # exists. If the ESP32 is reporting a sensor fault before an incident has
-    # been created, incident_id remains NULL; this queue alone does not create
-    # an AlertIncident.
-    active_incident = AlertIncident.query.filter_by(
-        status="ACTIVE"
-    ).order_by(
-        AlertIncident.detected_at.desc(),
-        AlertIncident.id.desc(),
-    ).first()
-
     command = SMSCommand(
-        incident_id=active_incident.id if active_incident else None,
+        incident_id=None,
         phone_number=operator.mobile_number,
         message=message,
         status="PENDING",
@@ -1262,12 +1210,9 @@ def receive_incoming_sms():
     if message != "ACK":
         return jsonify(error="unsupported SMS command"), 400
 
-    operator, operator_error = get_operator_account()
+    operator = User.query.filter_by(role="operator").first()
 
-    if operator_error:
-        return operator_error
-
-    if not operator.mobile_number:
+    if not operator or not operator.mobile_number:
         return jsonify(error="operator number not configured"), 409
 
     # Normalize phone numbers before comparing
@@ -1291,13 +1236,7 @@ def receive_incoming_sms():
     ).first()
 
     if incident is None:
-        current_app.logger.warning(
-            "ACK received from configured Operator, but no ACTIVE incident exists"
-        )
-        return jsonify(
-            error="no active incident to acknowledge",
-            code="NO_ACTIVE_INCIDENT",
-        ), 404
+        return jsonify(error="no active incident to acknowledge"), 404
 
     # Avoid resetting the cooldown on repeated ACK messages
     if incident.acknowledged_at is not None:
