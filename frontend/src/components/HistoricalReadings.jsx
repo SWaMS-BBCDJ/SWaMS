@@ -171,8 +171,16 @@ function HistoricalReadings({ readings = [], parameter, label }) {
     (_, i) => min + (range * i) / (TICK_COUNT - 1)
   );
 
-  
-  
+  // Generate distinct X-axis labels
+  const labelIndices =
+    data.length === 1
+      ? [0]
+      : [
+          0,
+          Math.floor((data.length - 1) / 2),
+          data.length - 1,
+        ];
+
   const xLabels = [];
   const usedLabels = new Set();
 
