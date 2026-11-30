@@ -36,7 +36,7 @@ def create_app(config_class="config.Config"):
 
 
 
-    from app.routes import main
+    from app.api_routes import main
     app.register_blueprint(main)
 
     with app.app_context():
@@ -95,7 +95,7 @@ def create_app(config_class="config.Config"):
         )
 
         _scheduler.start()
-        
+
         app.logger.info("SWAMS SMS REMINDER SCHEDULER STARTED")
         
 

@@ -16,7 +16,7 @@ from sqlalchemy import (
 # CONFIGURATION
 # --------------------------------------------------
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 SQLITE_PATH = BASE_DIR / "instance" / "swams.db"
 
 load_dotenv(BASE_DIR / ".env")
