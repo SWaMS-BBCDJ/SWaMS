@@ -337,7 +337,7 @@ function HistoricalReadings({
                 strokeWidth="3"
                 strokeLinejoin="round"
               >
-                {`${line.label}: ${formatValue(line.value)}`}
+                {formatValue(line.value)}
               </text>
 
             </g>
