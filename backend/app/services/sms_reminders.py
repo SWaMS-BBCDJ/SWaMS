@@ -10,6 +10,7 @@ REMINDER_INTERVAL_MINUTES = 10
 ACK_COOLDOWN_MINUTES = 60
 
 
+
 def check_sms_reminders():
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -49,7 +50,14 @@ def check_sms_reminders():
 
         acknowledged = incident.acknowledged_at is not None
 
-        # Select only the incident's critical alert/reminder messages.
+        interval_minutes = (
+            ACK_COOLDOWN_MINUTES
+            if acknowledged
+            else REMINDER_INTERVAL_MINUTES
+        )
+
+        interval = timedelta(minutes=interval_minutes)
+
         latest_command = SMSCommand.query.filter(
             SMSCommand.incident_id == incident.id,
             or_(
@@ -64,22 +72,84 @@ def check_sms_reminders():
         if latest_command is None:
             continue
 
-        # Never create another command while one is waiting or sending.
+        # Do not create another command while one is waiting or sending.
         if latest_command.status in ("PENDING", "SENDING"):
             continue
 
-        interval_minutes = (
-            ACK_COOLDOWN_MINUTES
-            if acknowledged
-            else REMINDER_INTERVAL_MINUTES
+        is_initial_alert = latest_command.message.startswith(
+            "SWaMS ALERT:"
         )
 
-        interval = timedelta(minutes=interval_minutes)
+        is_reminder = latest_command.message.startswith(
+            "SWaMS CRITICAL REMINDER:"
+        )
 
-        # Handle failed attempts.
+        # Verify whether an initial alert was successfully submitted.
+        initial_alert_sent = SMSCommand.query.filter(
+            SMSCommand.incident_id == incident.id,
+            SMSCommand.message.like("SWaMS ALERT:%"),
+            SMSCommand.status == "SENT",
+            SMSCommand.sent_at.isnot(None),
+        ).first()
+
+        # Never process or retry a reminder without a successful initial alert.
+        if is_reminder and initial_alert_sent is None:
+            print(
+                f"REMINDER SKIPPED: No successful initial alert "
+                f"for INC-{incident.id:03d}"
+            )
+            continue
+
+        # Build a fresh initial alert using the latest critical reading.
+        def build_initial_alert():
+
+            parameter = critical_parameters[0]
+            key = parameter.parameter.lower()
+
+            name = parameter_names.get(key, parameter.parameter)
+            unit = units.get(key, "")
+            direction = parameter.direction.lower()
+
+            cause = (
+                f"{name} is {direction} "
+                f"({parameter.latest_value:g}{unit})"
+            )
+
+            return (
+                f"SWaMS ALERT: INC-{incident.id:03d}\n"
+                f"STATUS: CRITICAL\n"
+                f"{cause}\n"
+                f"Please check the dashboard. "
+                f"Reply ACK INC-{incident.id:03d} to acknowledge."
+            )
+
+        # Build a fresh reminder using the latest critical readings.
+        def build_reminder():
+
+            condition_lines = []
+
+            for parameter in critical_parameters:
+
+                key = parameter.parameter.lower()
+                name = parameter_names.get(key, parameter.parameter)
+                unit = units.get(key, "")
+
+                condition_lines.append(
+                    f"{name}: {parameter.latest_value:g}{unit} "
+                    f"({parameter.direction.upper()})"
+                )
+
+            return (
+                f"SWaMS CRITICAL REMINDER: "
+                f"INC-{incident.id:03d} is still active\n"
+                + "\n".join(condition_lines)
+                + "\nPlease check the dashboard."
+            )
+
+        # Handle failed SMS commands.
         if latest_command.status == "FAILED":
 
-            # A failed immediate retry waits for the applicable interval.
+            # An immediate retry also failed.
             if latest_command.is_immediate_retry:
 
                 failure_time = (
@@ -90,31 +160,54 @@ def check_sms_reminders():
                 if failure_time is None:
                     continue
 
-                retry_due_at = failure_time + interval
+                # Initial alert: create a fresh initial alert immediately.
+                if is_initial_alert:
 
-                if now < retry_due_at:
+                    new_command = SMSCommand(
+                        incident_id=incident.id,
+                        phone_number=operator.mobile_number,
+                        message=build_initial_alert(),
+                        status="PENDING",
+                        is_immediate_retry=False,
+                    )
+
+                    db.session.add(new_command)
+
+                    print(
+                        f"NEW INITIAL ALERT QUEUED AFTER FAILED RETRY: "
+                        f"INC-{incident.id:03d}"
+                    )
+
                     continue
 
-                retry_command = SMSCommand(
-                    incident_id=incident.id,
-                    phone_number=latest_command.phone_number,
-                    message=latest_command.message,
-                    status="PENDING",
-                    is_immediate_retry=False,
-                )
+                # Reminder: wait until the next reminder interval.
+                if is_reminder:
 
-                db.session.add(retry_command)
+                    reminder_due_at = failure_time + interval
 
-                print(
-                    f"SCHEDULED FAILED SMS RETRY QUEUED: "
-                    f"INC-{incident.id:03d} "
-                    f"ACKNOWLEDGED={acknowledged}"
-                )
+                    if now < reminder_due_at:
+                        continue
 
-                continue
+                    new_command = SMSCommand(
+                        incident_id=incident.id,
+                        phone_number=operator.mobile_number,
+                        message=build_reminder(),
+                        status="PENDING",
+                        is_immediate_retry=False,
+                    )
 
-            # Handles older failed records or failures not followed
-            # by an immediate retry.
+                    db.session.add(new_command)
+
+                    print(
+                        f"FRESH REMINDER QUEUED AFTER FAILED RETRY: "
+                        f"INC-{incident.id:03d} "
+                        f"ACKNOWLEDGED={acknowledged}"
+                    )
+
+                    continue
+
+            # Older failed record without an immediate retry.
+            # Queue only one immediate retry of the same message.
             retry_command = SMSCommand(
                 incident_id=incident.id,
                 phone_number=latest_command.phone_number,
@@ -126,13 +219,13 @@ def check_sms_reminders():
             db.session.add(retry_command)
 
             print(
-                f"IMMEDIATE SMS RETRY QUEUED BY SCHEDULER: "
+                f"IMMEDIATE SMS RETRY QUEUED: "
                 f"INC-{incident.id:03d}"
             )
 
             continue
 
-        # Only successful SMS commands can start a normal reminder timer.
+        # Only successful SMS commands can start the reminder timer.
         if latest_command.status != "SENT":
             continue
 
@@ -141,7 +234,7 @@ def check_sms_reminders():
 
         reminder_due_at = latest_command.sent_at + interval
 
-        # If ACK happened after the previous SMS, respect the ACK cooldown.
+        # If acknowledged, respect the one-hour cooldown from ACK time.
         if acknowledged:
             ack_due_at = incident.acknowledged_at + interval
             reminder_due_at = max(reminder_due_at, ack_due_at)
@@ -149,29 +242,20 @@ def check_sms_reminders():
         if now < reminder_due_at:
             continue
 
-        # Build reminder using the latest active critical parameters.
-        condition_lines = []
-
-        for parameter in critical_parameters:
-            key = parameter.parameter.lower()
-            name = parameter_names.get(key, parameter.parameter)
-            unit = units.get(key, "")
-
-            condition_lines.append(
-                f"{name}: {parameter.latest_value:g}{unit} "
-                f"({parameter.direction.upper()})"
+        # A reminder must have a successfully submitted initial alert.
+        if initial_alert_sent is None:
+            print(
+                f"REMINDER SKIPPED: No successful initial alert "
+                f"for INC-{incident.id:03d}"
             )
+            continue
 
-        message = (
-            f"SWaMS CRITICAL REMINDER: INC-{incident.id:03d} is still active\n"
-            + "\n".join(condition_lines)
-            + "\nPlease check the dashboard.",
-        )
-
+        # Queue a new reminder only after a successful initial alert
+        # or successful previous reminder.
         reminder = SMSCommand(
             incident_id=incident.id,
             phone_number=operator.mobile_number,
-            message=message,
+            message=build_reminder(),
             status="PENDING",
             is_immediate_retry=False,
         )
@@ -185,3 +269,4 @@ def check_sms_reminders():
         )
 
     db.session.commit()
+
