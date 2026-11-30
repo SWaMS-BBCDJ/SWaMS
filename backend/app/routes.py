@@ -96,7 +96,7 @@ def queue_initial_critical_sms(incident, breaches):
         return
 
     message = (
-        f"SWaMS WATER QUALITY ALERT: INC-{incident.id:03d}\n"
+        f"SWaMS ALERT: INC-{incident.id:03d}\n"
         f"STATUS: CRITICAL\n"
         f"{cause}\n"
         f"Please check the dashboard. "
