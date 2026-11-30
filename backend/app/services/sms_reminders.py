@@ -53,7 +53,7 @@ def check_sms_reminders():
         latest_command = SMSCommand.query.filter(
             SMSCommand.incident_id == incident.id,
             or_(
-                SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
+                SMSCommand.message.like("SWaMS ALERT:%"),
                 SMSCommand.message.like("SWaMS CRITICAL REMINDER:%"),
             ),
         ).order_by(

@@ -78,7 +78,7 @@ def queue_initial_critical_sms(incident, breaches):
     # Check whether an initial critical SMS already exists.
     existing_command = SMSCommand.query.filter(
         SMSCommand.incident_id == incident.id,
-        SMSCommand.message.like("SWaMS WATER QUALITY ALERT:%"),
+        SMSCommand.message.like("SWaMS ALERT:%"),
     ).first()
 
     if existing_command:
