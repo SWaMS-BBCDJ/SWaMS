@@ -24,6 +24,18 @@ def check_sms_reminders():
         print("SMS REMINDERS SKIPPED: Operator mobile number missing.")
         return
 
+    units = {
+        "ph": "",
+        "temperature": " C",
+        "turbidity": " NTU",
+    }
+
+    parameter_names = {
+        "ph": "pH",
+        "temperature": "Temperature",
+        "turbidity": "Turbidity",
+    }
+
     for incident in incidents:
 
         critical_parameters = IncidentParameter.query.filter_by(
@@ -137,9 +149,23 @@ def check_sms_reminders():
         if now < reminder_due_at:
             continue
 
+        # Build reminder using the latest active critical parameters.
+        condition_lines = []
+
+        for parameter in critical_parameters:
+            key = parameter.parameter.lower()
+            name = parameter_names.get(key, parameter.parameter)
+            unit = units.get(key, "")
+
+            condition_lines.append(
+                f"{name}: {parameter.latest_value:g}{unit} "
+                f"({parameter.direction.upper()})"
+            )
+
         message = (
-            f"SWaMS CRITICAL REMINDER: Incident INC-{incident.id:03d} "
-            "is still active. Check the SWaMS dashboard."
+            f"SWaMS CRITICAL REMINDER: INC-{incident.id:03d} is still active\n"
+            + "\n".join(condition_lines)
+            + "\nPlease check the dashboard.",
         )
 
         reminder = SMSCommand(
