@@ -258,6 +258,7 @@ def log_alerts(reading, breaches, db, values):
 
                     recovery_sms = SMSCommand(
                         incident_id=incident.id,
+                        command_type="RECOVERY",
                         phone_number=operator.mobile_number,
                         message=message,
                         status="PENDING",
