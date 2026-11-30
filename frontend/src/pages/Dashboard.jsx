@@ -914,6 +914,8 @@ function Dashboard() {
 
                 label={chartLabels[selectedParameter]}
 
+                thresholds={thresholds?.[selectedParameter]}
+
               />
 
             </div>

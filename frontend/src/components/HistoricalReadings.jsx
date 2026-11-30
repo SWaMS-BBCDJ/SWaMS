@@ -16,7 +16,6 @@ function formatValue(value) {
     : Number(value.toFixed(2));
 }
 
-// Get the current date in Philippine time
 function getPhilippineDateParts(date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,
@@ -38,15 +37,12 @@ function getPhilippineDateParts(date) {
   };
 }
 
-// Convert a Philippine calendar date into a UTC timestamp.
-// This makes the chart's 30-day boundary follow Philippine time.
 function getPhilippineMidnightUtc(date) {
   const { year, month, day } = getPhilippineDateParts(date);
 
   return Date.UTC(year, month - 1, day) - 8 * 60 * 60 * 1000;
 }
 
-// Format date and time separately using Philippine time
 function formatTime(date) {
   return {
     date: date.toLocaleDateString("en-PH", {
@@ -63,13 +59,20 @@ function formatTime(date) {
   };
 }
 
-function HistoricalReadings({ readings = [], parameter, label }) {
+function HistoricalReadings({
+  readings = [],
+  parameter,
+  label,
+  thresholds = null,
+}) {
 
-  // Prepare, filter, and sort the latest 30 calendar days
+  // Prepare and filter the latest 30 calendar days.
   const data = useMemo(() => {
     const today = new Date();
 
-    const endTime = getPhilippineMidnightUtc(today) + 24 * 60 * 60 * 1000;
+    const endTime =
+      getPhilippineMidnightUtc(today) + 24 * 60 * 60 * 1000;
+
     const startTime = endTime - 30 * 24 * 60 * 60 * 1000;
 
     return readings
@@ -91,9 +94,10 @@ function HistoricalReadings({ readings = [], parameter, label }) {
           item.time.getTime() < endTime
       )
       .sort((a, b) => a.time - b.time);
+
   }, [readings, parameter]);
 
-  // Dynamic Y-axis title
+  // Dynamic Y-axis title.
   const axisLabel =
     parameter === "ph"
       ? "pH Level"
@@ -123,8 +127,54 @@ function HistoricalReadings({ readings = [], parameter, label }) {
   const plotHeight =
     height - MARGIN.top - MARGIN.bottom;
 
-  // Calculate Y-axis range
-  const values = data.map((item) => item.value);
+  // Convert configured thresholds into graph lines.
+  // safe_min / safe_max = warning boundaries.
+  // warning_min / warning_max = danger boundaries.
+
+  const thresholdLines = [
+    {
+      key: "warning-lower",
+      value: thresholds?.safe_min,
+      label: "LOW WARNING",
+      color: "#F59E0B",
+    },
+    {
+      key: "warning-upper",
+      value: thresholds?.safe_max,
+      label: "HIGH WARNING",
+      color: "#F59E0B",
+    },
+    {
+      key: "danger-lower",
+      value: thresholds?.warning_min,
+      label: "LOW DANGER",
+      color: "#DC2626",
+    },
+    {
+      key: "danger-upper",
+      value: thresholds?.warning_max,
+      label: "HIGH DANGER",
+      color: "#DC2626",
+    },
+  ].filter(
+    (line) =>
+      line.value !== null &&
+      line.value !== undefined &&
+      line.value !== "" &&
+      Number.isFinite(Number(line.value))
+  ).map((line) => ({
+    ...line,
+    value: Number(line.value),
+  }));
+
+  // Include thresholds in the Y-axis calculation.
+  // This ensures that all threshold lines remain visible,
+  // even when historical readings do not reach them.
+
+  const values = [
+    ...data.map((item) => item.value),
+    ...thresholdLines.map((line) => line.value),
+  ];
 
   let min = Math.min(...values);
   let max = Math.max(...values);
@@ -144,7 +194,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
     plotHeight -
     ((value - min) / range) * plotHeight;
 
-  // Calculate X-axis using actual timestamps
+  // Calculate X-axis using actual timestamps.
   const startTime = data[0].time.getTime();
   const endTime = data[data.length - 1].time.getTime();
 
@@ -157,7 +207,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
         ((time.getTime() - startTime) / timeSpan) *
           plotWidth;
 
-  // Generate chart points
+  // Generate historical chart points.
   const points = data
     .map(
       (item) =>
@@ -165,13 +215,13 @@ function HistoricalReadings({ readings = [], parameter, label }) {
     )
     .join(" ");
 
-  // Generate Y-axis ticks
+  // Generate Y-axis ticks.
   const yTicks = Array.from(
     { length: TICK_COUNT },
     (_, i) => min + (range * i) / (TICK_COUNT - 1)
   );
 
-  // Generate distinct X-axis labels
+  // Generate distinct X-axis labels.
   const labelIndices =
     data.length === 1
       ? [0]
@@ -208,6 +258,26 @@ function HistoricalReadings({ readings = [], parameter, label }) {
         {label}
       </div>
 
+      {/* THRESHOLD LEGEND */}
+      <div className="chart-threshold-legend">
+
+        <span className="legend-item">
+          <span className="legend-line legend-actual" />
+          Actual Readings
+        </span>
+
+        <span className="legend-item">
+          <span className="legend-line legend-warning" />
+          Warning
+        </span>
+
+        <span className="legend-item">
+          <span className="legend-line legend-danger" />
+          Danger
+        </span>
+
+      </div>
+
       <div className="chart-graph">
 
         <svg
@@ -215,10 +285,10 @@ function HistoricalReadings({ readings = [], parameter, label }) {
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label={`${label} historical trend chart`}
+          aria-label={`${label} historical trend chart with warning and danger thresholds`}
         >
 
-          {/* Y-axis grid lines and labels */}
+          {/* Y-AXIS GRID LINES AND LABELS */}
           {yTicks.map((tick, index) => (
             <g key={index}>
 
@@ -245,7 +315,39 @@ function HistoricalReadings({ readings = [], parameter, label }) {
             </g>
           ))}
 
-          {/* X-axis labels: Date above Time */}
+          {/* WARNING AND DANGER THRESHOLD LINES */}
+          {thresholdLines.map((line) => (
+            <g key={line.key}>
+
+              <line
+                x1={MARGIN.left}
+                x2={width - MARGIN.right}
+                y1={getY(line.value)}
+                y2={getY(line.value)}
+                stroke={line.color}
+                strokeWidth="2"
+                strokeDasharray="7 4"
+              />
+
+              <text
+                x={width - MARGIN.right - 4}
+                y={getY(line.value) - 5}
+                textAnchor="end"
+                fontSize="9"
+                fontWeight="700"
+                fill={line.color}
+                paintOrder="stroke"
+                stroke="#FFFFFF"
+                strokeWidth="3"
+                strokeLinejoin="round"
+              >
+                {`${line.label}: ${formatValue(line.value)}`}
+              </text>
+
+            </g>
+          ))}
+
+          {/* X-AXIS LABELS: DATE ABOVE TIME */}
           {xLabels.map(({ item, date, time, index }) => (
             <g
               key={`${item.time.getTime()}-${index}`}
@@ -267,7 +369,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
             </g>
           ))}
 
-          {/* Y-axis title */}
+          {/* Y-AXIS TITLE */}
           <text
             x="15"
             y={MARGIN.top + plotHeight / 2}
@@ -280,7 +382,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
             {axisLabel}
           </text>
 
-          {/* Historical trend line */}
+          {/* HISTORICAL TREND LINE */}
           {data.length > 1 && (
             <polyline
               points={points}
@@ -292,7 +394,7 @@ function HistoricalReadings({ readings = [], parameter, label }) {
             />
           )}
 
-          {/* Individual historical readings */}
+          {/* INDIVIDUAL HISTORICAL READINGS */}
           {data.map((item, index) => (
             <circle
               key={`${parameter}-${item.time.getTime()}-${index}`}
