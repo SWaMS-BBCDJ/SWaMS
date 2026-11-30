@@ -42,6 +42,7 @@ main = Blueprint("main", __name__)
 
 
 
+
 def queue_initial_critical_sms(incident, breaches):
     """
     Queue only the initial critical SMS for an incident.
@@ -49,19 +50,35 @@ def queue_initial_critical_sms(incident, breaches):
     Recurring reminders are handled by sms_reminders.py.
     """
 
-    # Only queue an initial SMS when a critical breach exists.
-    has_critical_breach = any(
-        breach.get("severity", "").lower() == "critical"
-        for breach in breaches
-    )
+    # Get all critical breaches.
+    critical_breaches = [
+        breach for breach in breaches
+        if breach.get("severity", "").lower() == "critical"
+    ]
 
-    if not has_critical_breach:
+    # Only queue an initial SMS when a critical breach exists.
+    if not critical_breaches:
         return
+
+    # Use the first critical breach for the SMS cause.
+    breach = critical_breaches[0]
+
+    parameter = breach["parameter"].upper()
+    direction = breach["direction"].lower()
+    value = breach["value"]
+
+    unit = {
+        "ph": "",
+        "temperature": " C",
+        "turbidity": " NTU",
+    }.get(breach["parameter"], "")
+
+    cause = f"{parameter} is {direction} ({value:g}{unit})"
 
     # Check whether an initial critical SMS already exists.
     existing_command = SMSCommand.query.filter(
         SMSCommand.incident_id == incident.id,
-        SMSCommand.message.like("SWaMS CRITICAL ALERT:%"),
+        SMSCommand.message.like("SWaMS WATER QUALITY ALERT:%"),
     ).first()
 
     if existing_command:
@@ -78,14 +95,13 @@ def queue_initial_critical_sms(incident, breaches):
         print("SMS NOT QUEUED: Operator mobile number is missing.")
         return
 
-    
     message = (
-        f"SWaMS CRITICAL ALERT: A NEW critical water quality "
-        f"incident INC-{incident.id:03d} has been detected. "
-        "Please check the SWaMS dashboard immediately. "
+        f"SWaMS WATER QUALITY ALERT: INC-{incident.id:03d}\n"
+        f"STATUS: CRITICAL\n"
+        f"CAUSE: {cause}\n"
+        f"Please check the dashboard. "
         f"Reply ACK INC-{incident.id:03d} to acknowledge."
     )
-
 
     command = SMSCommand(
         incident_id=incident.id,
