@@ -240,6 +240,12 @@ class SMSCommand(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
+    command_type = db.Column(
+        db.String(20),
+        nullable=True,
+        index=True,
+    )
+
     incident_id = db.Column(
         db.Integer,
         db.ForeignKey("alert_incidents.id"),

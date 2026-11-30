@@ -165,6 +165,7 @@ def check_sms_reminders():
 
                     new_command = SMSCommand(
                         incident_id=incident.id,
+                        command_type="ALERT",
                         phone_number=operator.mobile_number,
                         message=build_initial_alert(),
                         status="PENDING",
@@ -190,6 +191,7 @@ def check_sms_reminders():
 
                     new_command = SMSCommand(
                         incident_id=incident.id,
+                        command_type="REMINDER",
                         phone_number=operator.mobile_number,
                         message=build_reminder(),
                         status="PENDING",
@@ -210,6 +212,7 @@ def check_sms_reminders():
             # Queue only one immediate retry of the same message.
             retry_command = SMSCommand(
                 incident_id=incident.id,
+                command_type=latest_command.command_type,
                 phone_number=latest_command.phone_number,
                 message=latest_command.message,
                 status="PENDING",
@@ -254,6 +257,7 @@ def check_sms_reminders():
         # or successful previous reminder.
         reminder = SMSCommand(
             incident_id=incident.id,
+            command_type="REMINDER",
             phone_number=operator.mobile_number,
             message=build_reminder(),
             status="PENDING",

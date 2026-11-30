@@ -86,6 +86,7 @@ def create_hourly_sms(buffer, hour_end_utc, breaches):
 
     command = SMSCommand(
         incident_id=None,
+        command_type="HOURLY",
         phone_number=operator.mobile_number,
         message=message,
         status="PENDING",

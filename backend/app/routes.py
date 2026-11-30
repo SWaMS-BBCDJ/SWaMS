@@ -105,6 +105,7 @@ def queue_initial_critical_sms(incident, breaches):
 
     command = SMSCommand(
         incident_id=incident.id,
+        command_type="ALERT",
         phone_number=operator.mobile_number,
         message=message,
         status="PENDING",
@@ -1416,6 +1417,7 @@ def update_sms_command_result(command_id):
         ):
             retry_command = SMSCommand(
                 incident_id=command.incident_id,
+                command_type=command.command_type,
                 phone_number=command.phone_number,
                 message=command.message,
                 status="PENDING",
