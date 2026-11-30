@@ -1271,7 +1271,18 @@ def get_next_sms_command():
         return jsonify(command=None), 200
 
     command.status = "SENDING"
-    db.session.commit()
+    command.claimed_at = datetime.utcnow()
+    command.attempt_started_at = None
+
+    try:
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Failed to claim SMS command"
+        )
+        return jsonify(error="failed to claim SMS command"), 500
 
     return jsonify(
         command={
@@ -1279,6 +1290,53 @@ def get_next_sms_command():
             "phone_number": command.phone_number,
             "message": command.message,
         }
+    ), 200
+
+
+@main.post("/api/device/sms-commands/<int:command_id>/start")
+def start_sms_command(command_id):
+
+    key = request.headers.get("X-Device-Key")
+
+    if key != current_app.config["DEVICE_API_KEY"]:
+        return jsonify(error="unauthorized"), 401
+
+    command = db.session.get(SMSCommand, command_id)
+
+    if command is None:
+        return jsonify(error="command not found"), 404
+
+    if command.status != "SENDING":
+        return jsonify(
+            error="command is not in SENDING status"
+        ), 409
+
+    # Allow repeated requests without changing the original timestamp.
+    if command.attempt_started_at is not None:
+        return jsonify(
+            message="SMS transmission already started",
+            command_id=command.id,
+            status=command.status,
+            attempt_started_at=command.attempt_started_at.isoformat(),
+        ), 200
+
+    command.attempt_started_at = datetime.utcnow()
+
+    try:
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Failed to record SMS transmission start"
+        )
+        return jsonify(error="failed to record transmission start"), 500
+
+    return jsonify(
+        message="SMS transmission start recorded",
+        command_id=command.id,
+        status=command.status,
+        attempt_started_at=command.attempt_started_at.isoformat(),
     ), 200
 
 

@@ -262,6 +262,16 @@ class SMSCommand(db.Model):
         default=datetime.utcnow,
     )
 
+    claimed_at = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+
+    attempt_started_at = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+
     sent_at = db.Column(db.DateTime, nullable=True)
     failed_at = db.Column(db.DateTime, nullable=True)
 
