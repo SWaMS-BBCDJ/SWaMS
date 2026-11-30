@@ -71,9 +71,17 @@ def create_app(config_class="config.Config"):
             max_instances=1,
         )
 
+        
         def check_reminders_with_app_context():
             with app.app_context():
-                check_sms_reminders()
+                app.logger.info("SMS REMINDER CHECK STARTED")
+
+                try:
+                    check_sms_reminders()
+                    app.logger.info("SMS REMINDER CHECK COMPLETED")
+                except Exception:
+                    app.logger.exception("SMS REMINDER CHECK FAILED")
+
 
 
         _scheduler.add_job(
