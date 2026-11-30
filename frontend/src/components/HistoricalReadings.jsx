@@ -135,25 +135,21 @@ function HistoricalReadings({
     {
       key: "warning-lower",
       value: thresholds?.safe_min,
-      label: "LOW WARNING",
       color: "#F59E0B",
     },
     {
       key: "warning-upper",
       value: thresholds?.safe_max,
-      label: "HIGH WARNING",
       color: "#F59E0B",
     },
     {
       key: "danger-lower",
       value: thresholds?.warning_min,
-      label: "LOW DANGER",
       color: "#DC2626",
     },
     {
       key: "danger-upper",
       value: thresholds?.warning_max,
-      label: "HIGH DANGER",
       color: "#DC2626",
     },
   ].filter(
