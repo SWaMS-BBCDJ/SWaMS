@@ -96,5 +96,7 @@ def create_app(config_class="config.Config"):
 
         _scheduler.start()
         
+        app.logger.info("SWAMS SMS REMINDER SCHEDULER STARTED")
+        
 
     return app
