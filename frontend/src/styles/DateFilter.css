@@ -1,6 +1,6 @@
 
 /* =========================================================
-   DATE AND TIME FILTER
+   SWaMS - DATE AND TIME FILTER
    ========================================================= */
 
 .date-filter {
@@ -13,16 +13,17 @@
   flex-direction: row;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 12px;
+  gap: 20px;
 
   background: #FFFFFF;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  box-sizing: border-box;
 }
 
-/* Filter label */
-.date-filter label {
+/* Main filter heading */
+.date-filter > label {
   flex: 0 0 auto;
   white-space: nowrap;
   color: #1F2937;
@@ -30,18 +31,49 @@
   font-weight: 700;
 }
 
+/* =========================================================
+   DATE AND TIME INPUT GROUPS
+   ========================================================= */
+
+.date-filter-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+/* Individual input group */
+.date-filter-fields > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Input labels */
+.date-filter-fields label {
+  width: auto;
+  color: #1F2937;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* Date and time inputs */
 .date-filter input {
-  flex: 1 1 0;
   width: 100%;
   min-width: 0;
-  height: 38px;
+  height: 40px;
   padding: 0 10px;
 
   background: #F8FAFC;
   color: #1F2937;
   border: 1px solid #CBD5E1;
   border-radius: 7px;
+  box-sizing: border-box;
 
   font-size: 12px;
   outline: none;
@@ -53,41 +85,25 @@
   box-shadow: 0 0 0 3px rgba(40, 115, 77, 0.12);
 }
 
-/* Separator */
-.date-filter span {
-  flex: 0 0 auto;
-  color: #64748B;
-  font-size: 13px;
-}
+/* =========================================================
+   CLEAR FILTER BUTTON
+   ========================================================= */
 
-/* Buttons */
-.date-filter button {
+.date-filter .clear-filter-button {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 18px;
+  min-height: 40px;
+  padding: 0 16px;
 
-  background: var(--primary);
-  color: #FFFFFF;
-  border: 1px solid var(--primary);
+  background: #FFFFFF;
+  color: #1F2937;
+  border: 1px solid var(--border);
   border-radius: 7px;
 
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: 0.2s ease;
-}
-
-.date-filter button:hover {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
-}
-
-/* Clear Filter */
-.date-filter .clear-filter-button {
-  background: #FFFFFF;
-  color: #1F2937;
-  border: 1px solid var(--border);
-  white-space: nowrap;
 }
 
 .date-filter .clear-filter-button:hover {
@@ -99,23 +115,24 @@
    TABLET RESPONSIVENESS
    ========================================================= */
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .date-filter {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
   }
 
-  .date-filter label {
+  .date-filter > label {
     width: 100%;
   }
 
-  .date-filter input {
-    flex: 1 1 40%;
-    min-width: 130px;
+  .date-filter-fields {
+    width: 100%;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .date-filter button {
-    flex: 1 1 auto;
+  .date-filter .clear-filter-button {
+    flex: 0 0 auto;
   }
 }
 
@@ -127,27 +144,19 @@
   .date-filter {
     padding: 13px;
     align-items: stretch;
-    gap: 9px;
+    gap: 12px;
   }
 
-  .date-filter label {
-    width: 100%;
-    margin-bottom: 2px;
+  .date-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 
   .date-filter input {
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0;
     height: 40px;
   }
 
-  .date-filter span {
-    display: none;
-  }
-
-  .date-filter button {
+  .date-filter .clear-filter-button {
     width: 100%;
-    min-height: 40px;
   }
 }
