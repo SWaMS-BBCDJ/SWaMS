@@ -215,3 +215,17 @@
   top: 0;
   z-index: 2;
 }
+
+/* Error messages inside dashboard components */
+
+.live-readings > p[role="alert"],
+.dashboard-alerts-panel > p[role="alert"] {
+  margin: 0;
+  padding: 10px 12px;
+  background: #FEF2F2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
