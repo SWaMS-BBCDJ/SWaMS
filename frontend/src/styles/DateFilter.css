@@ -55,17 +55,16 @@
 
 /* Input labels */
 .date-filter-fields label {
-  width: auto;
-  color: #1F2937;
+  font-family: var(--sans);
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
-}
+  color: #1F2937;
+  letter-spacing: 0.1px;
+} 
 
 /* Date and time inputs */
 .date-filter input {
   width: 100%;
-  max-width: 180px;
   min-width: 0;
   height: 40px;
   padding: 0 10px;
@@ -76,9 +75,14 @@
   border-radius: 7px;
   box-sizing: border-box;
 
-  font-size: 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+
+  accent-color: var(--primary);
   outline: none;
-  transition: 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .date-filter input:focus {
@@ -116,9 +120,15 @@
 @media (max-width: 1000px) {
   .date-filter {
     flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .date-filter > label {
+    width: 100%;
   }
 
   .date-filter-fields {
+    width: 100%;
     grid-template-columns: repeat(2, minmax(0, 180px));
   }
 }
@@ -128,15 +138,14 @@
   .date-filter {
     flex-direction: column;
     align-items: stretch;
+    gap: 12px;
+    padding: 13px;
   }
 
   .date-filter-fields {
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .date-filter input {
-    max-width: none;
+    gap: 10px;
   }
 
   .date-filter .clear-filter-button {
