@@ -163,13 +163,18 @@ export async function getLatestReading() {
 export async function getAlerts({
   startDate = "",
   endDate = "",
+  startTime = "",
+  endTime = "",
 } = {}) {
   const params = new URLSearchParams();
 
-  if (startDate && endDate) {
+  if (startDate || endDate || startTime || endTime)  {
     params.set("period", "custom");
-    params.set("from", startDate);
-    params.set("to", endDate);
+
+    if (startDate) params.set("from", startDate);
+    if (endDate) params.set("to", endDate);
+    if (startTime) params.set("from_time", startTime);
+    if (endTime) params.set("to_time", endTime);
   } else {
     params.set("period", "30days");
   }

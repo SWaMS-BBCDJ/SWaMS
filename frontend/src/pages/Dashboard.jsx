@@ -51,6 +51,32 @@ function getCalendarDate(timestamp) {
   return `${year}-${month}-${day}`;
 }
 
+function getCalendarDateTime(timestamp) {
+  if (!timestamp) return "";
+
+  const date = new Date(timestamp);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const getPart = (type) =>
+    parts.find((part) => part.type === type)?.value || "";
+
+  return (
+    `${getPart("year")}-${getPart("month")}-${getPart("day")}` +
+    `T${getPart("hour")}:${getPart("minute")}:${getPart("second")}`
+  );
+}
 
 // Check if a reading belongs to the selected date range.
 function isWithinDateRange(timestamp, startDate, endDate) {
@@ -254,9 +280,11 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [thresholdError, setThresholdError] = useState("");
 
-  // Date filter states.
+  // Date and time filter states.
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
 
   // Selected historical sensor chart.
   const [selectedParameter, setSelectedParameter] =
@@ -389,6 +417,8 @@ function Dashboard() {
         const data = await getAlerts({
           startDate,
           endDate,
+          startTime,
+          endTime,
         });
 
         if (active) {
@@ -412,7 +442,7 @@ function Dashboard() {
       active = false;
       clearInterval(timer);
     };
-  }, [startDate, endDate]);
+  }, [startDate, endDate, startTime, endTime]);
 
 
   /* =======================================================
@@ -548,35 +578,61 @@ function Dashboard() {
      ======================================================= */
 
   const filteredReadings = useMemo(() => {
-    // If no date filter is selected, show the latest 30 days.
-    if (!startDate && !endDate) {
-      const today = new Date();
-      today.setHours(23, 59, 59, 999);
+    const hasDateOrTimeFilter =
+      startDate || endDate || startTime || endTime;
 
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
-      thirtyDaysAgo.setHours(0, 0, 0, 0);
+    // Preserve the default latest-30-days view.
+    if (!hasDateOrTimeFilter) {
+      const todayParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Manila",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date());
+
+      const getPart = (type) =>
+        todayParts.find((part) => part.type === type)?.value || "";
+
+      const today = `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+
+      const todayDate = new Date(`${today}T00:00:00Z`);
+      todayDate.setUTCDate(todayDate.getUTCDate() - 29);
+
+      const thirtyDaysAgo = todayDate.toISOString().slice(0, 10);
+
+      const startBound = `${thirtyDaysAgo}T00:00:00`;
+      const endBound = `${today}T23:59:59`;
 
       return readings.filter((reading) => {
-        const timestamp = new Date(reading.recordedAt);
+        const timestamp = getCalendarDateTime(reading.recordedAt);
 
         return (
-          !Number.isNaN(timestamp.getTime()) &&
-          timestamp >= thirtyDaysAgo &&
-          timestamp <= today
+          !!timestamp &&
+          timestamp >= startBound &&
+          timestamp <= endBound
         );
       });
     }
 
-    // If a date filter is selected, use the selected range.
-    return readings.filter((reading) =>
-      isWithinDateRange(
-        reading.recordedAt,
-        startDate,
-        endDate
-      )
-    );
-  }, [readings, startDate, endDate]);
+    // A selected date without a time includes the entire day.
+    const startBound = startDate
+      ? `${startDate}T${startTime || "00:00"}:00`
+      : "";
+
+    const endBound = endDate
+      ? `${endDate}T${endTime || "23:59"}:59`
+      : "";
+
+    return readings.filter((reading) => {
+      const timestamp = getCalendarDateTime(reading.recordedAt);
+
+      return (
+        !!timestamp &&
+        (!startBound || timestamp >= startBound) &&
+        (!endBound || timestamp <= endBound)
+      );
+    });
+  }, [readings, startDate, endDate, startTime, endTime]);
 
 
   /* =======================================================
@@ -697,13 +753,11 @@ function Dashboard() {
      ======================================================= */
 
   function clearDateFilter() {
-
     setStartDate("");
-
     setEndDate("");
-
+    setStartTime("");
+    setEndTime("");
   }
-
 
   /* =======================================================
      16. DASHBOARD UI
@@ -827,8 +881,12 @@ function Dashboard() {
         <DateFilter
           startDate={startDate}
           endDate={endDate}
+          startTime={startTime}
+          endTime={endTime}
           onStartDateChange={setStartDate}
           onEndDateChange={setEndDate}
+          onStartTimeChange={setStartTime}
+          onEndTimeChange={setEndTime}
           onClear={clearDateFilter}
         />
 

@@ -2,7 +2,8 @@
 from functools import wraps
 import re
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from flask import current_app, jsonify, request
 from itsdangerous import URLSafeTimedSerializer, BadSignature
@@ -105,23 +106,61 @@ def parse_date(value):
         return None
 
 
-def build_alert_query(start_date=None, end_date=None, parameter=None):
+PH_TIMEZONE = ZoneInfo("Asia/Manila")
 
+
+def parse_time(value):
+    if not value:
+        return None
+
+    try:
+        return time.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def to_utc_naive(local_datetime):
+    """Convert Philippine local time to UTC-naive for database comparison."""
+
+    return (
+        local_datetime
+        .replace(tzinfo=PH_TIMEZONE)
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+    )
+
+
+def build_alert_query(
+    start_date=None,
+    end_date=None,
+    start_time=None,
+    end_time=None,
+    parameter=None,
+):
     query = AlertIncident.query
 
     if start_date:
-        start_datetime = datetime.combine(start_date, time.min)
+        local_start = datetime.combine(
+            start_date,
+            start_time or time.min,
+        )
+
+        utc_start = to_utc_naive(local_start)
+
         query = query.filter(
-            AlertIncident.detected_at >= start_datetime
+            AlertIncident.detected_at >= utc_start
         )
 
     if end_date:
-        end_datetime = datetime.combine(
-            end_date + timedelta(days=1),
-            time.min,
+        local_end = datetime.combine(
+            end_date,
+            end_time or time.max,
         )
+
+        utc_end = to_utc_naive(local_end)
+
         query = query.filter(
-            AlertIncident.detected_at < end_datetime
+            AlertIncident.detected_at <= utc_end
         )
 
     if parameter and parameter.lower() in {
@@ -137,29 +176,91 @@ def build_alert_query(start_date=None, end_date=None, parameter=None):
 
 
 def get_alert_date_range():
+    today = datetime.now(PH_TIMEZONE).date()
 
-    today = date.today()
-    period = request.args.get("period", "30days").strip().lower()
+    period = request.args.get(
+        "period", "30days"
+    ).strip().lower()
 
     if period == "30days":
-        return today - timedelta(days=29), today, None
+        return today - timedelta(days=29), today, None, None, None
 
     if period == "custom":
-        start_date = parse_date(request.args.get("from"))
-        end_date = parse_date(request.args.get("to"))
+        from_value = request.args.get("from", "").strip()
+        to_value = request.args.get("to", "").strip()
 
-        if not start_date or not end_date:
-            return None, None, "Custom range requires valid from and to dates."
+        start_date = parse_date(from_value)
+        end_date = parse_date(to_value)
 
-        if start_date > end_date:
-            return None, None, "'From' date must be on or before 'To' date."
+        start_time_value = request.args.get("from_time", "").strip()
+        end_time_value = request.args.get("to_time", "").strip()
 
-        if (end_date - start_date).days > 366:
-            return None, None, "Please select a date range of 367 days or less."
+        if from_value and start_date is None:
+            return None, None, None, None, "Invalid start date."
 
-        return start_date, end_date, None
+        if to_value and end_date is None:
+            return None, None, None, None, "Invalid end date."
 
-    return None, None, "Invalid period. Use custom."
+        if not start_date and not end_date:
+            return (
+                None, None, None, None,
+                "Please select at least one date."
+            )
+
+        if start_time_value and not start_date:
+            return (
+                None, None, None, None,
+                "A start time requires a start date."
+            )
+
+        if end_time_value and not end_date:
+            return (
+                None, None, None, None,
+                "An end time requires an end date."
+            )
+
+        if start_date and end_date:
+            if start_date > end_date:
+                return (
+                    None, None, None, None,
+                    "'From' date must be on or before 'To' date."
+                )
+
+            if (end_date - start_date).days > 366:
+                return (
+                    None, None, None, None,
+                    "Please select a date range of 367 days or less."
+                )
+
+        start_time = parse_time(start_time_value)
+        end_time = parse_time(end_time_value)
+
+        if start_time_value and start_time is None:
+            return None, None, None, None, "Invalid start time."
+
+        if end_time_value and end_time is None:
+            return None, None, None, None, "Invalid end time."
+
+        if start_date and end_date:
+            effective_start = datetime.combine(
+                start_date,
+                start_time or time.min,
+            )
+
+            effective_end = datetime.combine(
+                end_date,
+                end_time or time.max,
+            )
+
+            if effective_start > effective_end:
+                return (
+                    None, None, None, None,
+                    "The start date and time must be before the end date and time."
+                )
+
+        return start_date, end_date, start_time, end_time, None
+
+    return None, None, None, None, "Invalid period. Use custom."
 
 
 def serialize_alert(incident):

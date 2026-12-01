@@ -14,7 +14,13 @@ from app.api_routes.helpers import (
 @main.get("/api/alerts")
 @token_required
 def alerts():
-    start_date, end_date, error = get_alert_date_range()
+    (
+        start_date,
+        end_date,
+        start_time,
+        end_time,
+        error,
+    ) = get_alert_date_range()
 
     if error:
         return jsonify(error=error), 400
@@ -24,6 +30,8 @@ def alerts():
     query = build_alert_query(
         start_date=start_date,
         end_date=end_date,
+        start_time=start_time,
+        end_time=end_time,
         parameter=parameter,
     )
 
@@ -38,4 +46,6 @@ def alerts():
         period=request.args.get("period", "30days").lower(),
         start_date=start_date.isoformat() if start_date else None,
         end_date=end_date.isoformat() if end_date else None,
+        start_time=start_time.isoformat() if start_time else None,
+        end_time=end_time.isoformat() if end_time else None,
     )
