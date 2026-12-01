@@ -1,18 +1,18 @@
 
 /* =========================================================
-   SWaMS - DATE AND TIME FILTER
+   SWaMS - CUSTOM DATE AND TIME FILTER
    ========================================================= */
 
 .date-filter {
+  position: relative;
+  z-index: 10;
   width: 100%;
   min-width: 0;
   padding: 15px 18px;
-  margin: 0;
 
   display: flex;
-  flex-direction: row;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 20px;
 
   background: #FFFFFF;
@@ -22,72 +22,359 @@
   box-sizing: border-box;
 }
 
-/* Main filter heading */
-.date-filter > label {
+.date-filter-heading {
   flex: 0 0 auto;
-  white-space: nowrap;
   color: #1F2937;
+  font-family: var(--sans);
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
-
-/* =========================================================
-   DATE AND TIME INPUT GROUPS
-   ========================================================= */
 
 .date-filter-fields {
   flex: 0 1 auto;
   min-width: 0;
 
   display: grid;
-  grid-template-columns: repeat(4, 180px);
+  grid-template-columns: repeat(4, minmax(130px, 180px));
   align-items: end;
   gap: 12px;
 }
 
-/* Individual input group */
-.date-filter-fields > div {
+/* =========================================================
+   PICKER INPUTS
+   ========================================================= */
+
+.date-time-picker {
+  position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-/* Input labels */
-.date-filter-fields label {
+.date-time-picker-label {
+  color: #1F2937;
   font-family: var(--sans);
   font-size: 12px;
   font-weight: 700;
-  color: #1F2937;
   letter-spacing: 0.1px;
-} 
+}
 
-/* Date and time inputs */
-.date-filter input {
+.date-time-picker-trigger {
   width: 100%;
   min-width: 0;
   height: 40px;
-  padding: 0 10px;
+  padding: 0 11px;
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 
   background: #F8FAFC;
   color: #1F2937;
   border: 1px solid #CBD5E1;
   border-radius: 7px;
-  box-sizing: border-box;
 
   font-family: var(--sans);
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.2px;
 
-  accent-color: var(--primary);
-  outline: none;
+  cursor: pointer;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
 }
 
-.date-filter input:focus {
+.date-time-picker-trigger:hover {
+  border-color: var(--primary);
+}
+
+.date-time-picker-trigger.picker-active,
+.date-time-picker-trigger:focus-visible {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(40, 115, 77, 0.12);
+  outline: none;
+}
+
+.picker-placeholder {
+  color: #94A3B8;
+}
+
+.picker-value {
+  color: #1F2937;
+}
+
+.picker-icon {
+  color: #64748B;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* =========================================================
+   POPUP CONTAINER
+   ========================================================= */
+
+.date-time-popup {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 1000;
+
+  width: 290px;
+  max-width: min(290px, calc(100vw - 32px));
+
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
+
+  animation: picker-appear 0.15s ease;
+}
+
+@keyframes picker-appear {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   CUSTOM CALENDAR
+   ========================================================= */
+
+.custom-calendar {
+  padding: 14px;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.calendar-header strong {
+  color: #1F2937;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.calendar-header button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+
+  background: #F1F5F9;
+  color: #334155;
+  border: none;
+  border-radius: 7px;
+
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.calendar-header button:hover {
+  background: #E2E8F0;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calendar-weekday {
+  padding: 7px 0;
+  color: #64748B;
+  text-align: center;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.calendar-empty {
+  min-height: 34px;
+}
+
+.calendar-day {
+  min-width: 0;
+  height: 34px;
+
+  background: transparent;
+  color: #334155;
+  border: 1px solid transparent;
+  border-radius: 7px;
+
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.calendar-day:hover {
+  background: #E8F2EC;
+  color: #28734D;
+}
+
+.calendar-day.today {
+  border-color: #28734D;
+  color: #28734D;
+  font-weight: 700;
+}
+
+.calendar-day.selected {
+  background: #28734D;
+  color: #FFFFFF;
+  border-color: #28734D;
+  font-weight: 700;
+}
+
+.calendar-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.calendar-footer button {
+  padding: 7px 12px;
+  background: transparent;
+  color: #28734D;
+  border: none;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.calendar-footer button:hover {
+  background: #E8F2EC;
+}
+
+/* =========================================================
+   CUSTOM TIME PICKER
+   ========================================================= */
+
+.custom-time-picker {
+  padding: 14px;
+}
+
+.time-picker-heading {
+  margin-bottom: 12px;
+  color: #1F2937;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.time-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr;
+  gap: 8px;
+}
+
+.time-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.time-column > span {
+  color: #64748B;
+  text-align: center;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.time-options {
+  height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 4px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+}
+
+.time-options button {
+  flex: 0 0 32px;
+  width: 100%;
+
+  background: transparent;
+  color: #334155;
+  border: none;
+  border-radius: 6px;
+
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.time-options button:hover {
+  background: #E8F2EC;
+  color: #28734D;
+}
+
+.time-options button.selected {
+  background: #28734D;
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.time-picker-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.time-picker-footer button {
+  min-height: 34px;
+  padding: 0 13px;
+
+  background: #F1F5F9;
+  color: #334155;
+  border: none;
+  border-radius: 6px;
+
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.time-picker-footer .time-confirm-button {
+  background: #28734D;
+  color: #FFFFFF;
+}
+
+.time-picker-footer .time-confirm-button:hover {
+  background: #205E3E;
 }
 
 /* =========================================================
@@ -104,6 +391,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
 
+  font-family: var(--sans);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -113,17 +401,21 @@
 
 .date-filter .clear-filter-button:hover {
   background: #F8FAFC;
-  transform: translateY(-1px);
+  border-color: var(--primary);
 }
 
-/* Tablet */
+/* =========================================================
+   TABLET
+   ========================================================= */
+
 @media (max-width: 1000px) {
   .date-filter {
-    flex-wrap: wrap;
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
-  .date-filter > label {
+  .date-filter-heading {
     width: 100%;
   }
 
@@ -133,19 +425,26 @@
   }
 }
 
-/* Mobile */
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
 @media (max-width: 480px) {
   .date-filter {
+    padding: 13px;
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
-    padding: 13px;
   }
 
   .date-filter-fields {
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 11px;
+  }
+
+  .date-time-popup {
+    width: 290px;
   }
 
   .date-filter .clear-filter-button {

@@ -1,4 +1,13 @@
 
+import DateTimePicker from "./DateTimePicker";
+
+/* =========================================================
+   DATE AND TIME FILTER
+
+   Uses custom SWaMS date and time pickers.
+   Preserves standard date and time values.
+   ========================================================= */
+
 function DateFilter({
   startDate,
   endDate,
@@ -12,48 +21,45 @@ function DateFilter({
 }) {
   return (
     <div className="date-filter">
-      <label>FILTER DATE AND TIME</label>
+
+      <div className="date-filter-heading">
+        FILTER DATE AND TIME
+      </div>
 
       <div className="date-filter-fields">
-        <div>
-          <label htmlFor="start-date">Start Date</label>
-          <input
-            id="start-date"
-            type="date"
-            value={startDate}
-            onChange={(e) => onStartDateChange(e.target.value)}
-          />
-        </div>
 
-        <div>
-          <label htmlFor="start-time">Start Time</label>
-          <input
-            id="start-time"
-            type="time"
-            value={startTime}
-            onChange={(e) => onStartTimeChange(e.target.value)}
-          />
-        </div>
+        <DateTimePicker
+          id="start-date"
+          label="Start Date"
+          type="date"
+          value={startDate}
+          onChange={onStartDateChange}
+        />
 
-        <div>
-          <label htmlFor="end-date">End Date</label>
-          <input
-            id="end-date"
-            type="date"
-            value={endDate}
-            onChange={(e) => onEndDateChange(e.target.value)}
-          />
-        </div>
+        <DateTimePicker
+          id="start-time"
+          label="Start Time"
+          type="time"
+          value={startTime}
+          onChange={onStartTimeChange}
+        />
 
-        <div>
-          <label htmlFor="end-time">End Time</label>
-          <input
-            id="end-time"
-            type="time"
-            value={endTime}
-            onChange={(e) => onEndTimeChange(e.target.value)}
-          />
-        </div>
+        <DateTimePicker
+          id="end-date"
+          label="End Date"
+          type="date"
+          value={endDate}
+          onChange={onEndDateChange}
+        />
+
+        <DateTimePicker
+          id="end-time"
+          label="End Time"
+          type="time"
+          value={endTime}
+          onChange={onEndTimeChange}
+        />
+
       </div>
 
       {(startDate || endDate || startTime || endTime) && (
@@ -65,6 +71,7 @@ function DateFilter({
           Clear Filter
         </button>
       )}
+
     </div>
   );
 }
