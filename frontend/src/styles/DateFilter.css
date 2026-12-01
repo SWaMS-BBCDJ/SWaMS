@@ -1,8 +1,6 @@
 
 /* =========================================================
-   DATE FILTER
-   Import in components/DateFilter.jsx:
-   import "../styles/DateFilter.css";
+   DATE AND TIME FILTER
    ========================================================= */
 
 .date-filter {
@@ -10,32 +8,41 @@
   min-width: 0;
   padding: 15px 18px;
   margin: 0;
+
   display: flex;
+  flex-direction: row;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 12px;
+
   background: #FFFFFF;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
-/* Label */
+/* Filter label */
 .date-filter label {
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: #1F2937;
   font-size: 12px;
   font-weight: 700;
 }
 
-/* Date inputs */
+/* Date and time inputs */
 .date-filter input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
   height: 38px;
-  min-width: 145px;
-  padding: 0 11px;
+  padding: 0 10px;
+
   background: #F8FAFC;
   color: #1F2937;
   border: 1px solid #CBD5E1;
   border-radius: 7px;
+
   font-size: 12px;
   outline: none;
   transition: 0.2s ease;
@@ -46,14 +53,24 @@
   box-shadow: 0 0 0 3px rgba(40, 115, 77, 0.12);
 }
 
-/* Regular date filter buttons */
+/* Separator */
+.date-filter span {
+  flex: 0 0 auto;
+  color: #64748B;
+  font-size: 13px;
+}
+
+/* Buttons */
 .date-filter button {
+  flex: 0 0 auto;
   min-height: 38px;
   padding: 0 18px;
+
   background: var(--primary);
   color: #FFFFFF;
   border: 1px solid var(--primary);
   border-radius: 7px;
+
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -65,18 +82,12 @@
   transform: translateY(-1px);
 }
 
-/* Clear Date Filter button */
+/* Clear Filter */
 .date-filter .clear-filter-button {
-  min-height: 38px;
-  padding: 0 18px;
   background: #FFFFFF;
   color: #1F2937;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: 0.2s ease;
+  white-space: nowrap;
 }
 
 .date-filter .clear-filter-button:hover {
@@ -85,24 +96,13 @@
 }
 
 /* =========================================================
-   RESPONSIVE
+   TABLET RESPONSIVENESS
    ========================================================= */
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .date-filter {
-    padding: 13px;
-    gap: 9px;
-  }
-
-  .date-filter input {
-    flex: 1;
-    min-width: 120px;
-  }
-}
-
-@media (max-width: 420px) {
-  .date-filter {
-    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .date-filter label {
@@ -110,11 +110,44 @@
   }
 
   .date-filter input {
+    flex: 1 1 40%;
+    min-width: 130px;
+  }
+
+  .date-filter button {
+    flex: 1 1 auto;
+  }
+}
+
+/* =========================================================
+   MOBILE RESPONSIVENESS
+   ========================================================= */
+
+@media (max-width: 480px) {
+  .date-filter {
+    padding: 13px;
+    align-items: stretch;
+    gap: 9px;
+  }
+
+  .date-filter label {
     width: 100%;
+    margin-bottom: 2px;
+  }
+
+  .date-filter input {
     flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+  }
+
+  .date-filter span {
+    display: none;
   }
 
   .date-filter button {
     width: 100%;
+    min-height: 40px;
   }
 }
