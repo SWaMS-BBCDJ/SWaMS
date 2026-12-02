@@ -97,9 +97,13 @@ async function authenticatedRequest(
    GET /api/readings/history
    ========================================================= */
 
-export async function getReadingHistory() {
-  return authenticatedRequest("/api/readings/history");
+export async function getReadingHistory(options = {}) {
+  return authenticatedRequest(
+    "/api/readings/history",
+    options
+  );
 }
+
 
 /* =========================================================
    2. SENSOR THRESHOLDS
@@ -147,13 +151,14 @@ export async function login(username, password) {
    GET /api/readings/latest
    ========================================================= */
 
-export async function getLatestReading() {
+export async function getLatestReading(options = {}) {
   return authenticatedRequest(
     "/api/readings/latest",
-    {},
+    options,
     { notFoundAsNull: true }
   );
 }
+
 
 /* =========================================================
    5. ALERT INCIDENTS
@@ -165,10 +170,10 @@ export async function getAlerts({
   endDate = "",
   startTime = "",
   endTime = "",
-} = {}) {
+} = {}, options = {}) {
   const params = new URLSearchParams();
 
-  if (startDate || endDate || startTime || endTime)  {
+  if (startDate || endDate || startTime || endTime) {
     params.set("period", "custom");
 
     if (startDate) params.set("from", startDate);
@@ -180,6 +185,7 @@ export async function getAlerts({
   }
 
   return authenticatedRequest(
-    `/api/alerts?${params.toString()}`
+    `/api/alerts?${params.toString()}`,
+    options
   );
 }

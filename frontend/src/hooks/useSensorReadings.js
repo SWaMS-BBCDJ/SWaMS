@@ -1,10 +1,9 @@
+
 import { useEffect, useState } from "react";
 import { getReadingHistory } from "../services/api";
 
-/* =========================================================
-   SENSOR READINGS HOOK
-   Fetches historical sensor readings every 10 seconds.
-   ========================================================= */
+const POLL_INTERVAL = 60000;
+const REQUEST_TIMEOUT = 30000;
 
 export default function useSensorReadings() {
   const [readings, setReadings] = useState([]);
@@ -13,10 +12,23 @@ export default function useSensorReadings() {
 
   useEffect(() => {
     let active = true;
+    let timer = null;
+    let controller = null;
 
     async function fetchReadings() {
+      controller = new AbortController();
+
+      let timedOut = false;
+
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        controller?.abort();
+      }, REQUEST_TIMEOUT);
+
       try {
-        const data = await getReadingHistory();
+        const data = await getReadingHistory({
+          signal: controller.signal,
+        });
 
         if (!Array.isArray(data)) {
           throw new Error("Invalid backend response.");
@@ -47,25 +59,31 @@ export default function useSensorReadings() {
       } catch (error) {
         if (active) {
           setError(
-            "Unable to retrieve sensor readings: " + error.message
+            timedOut
+              ? "Unable to retrieve sensor readings: request timed out."
+              : "Unable to retrieve sensor readings: " + error.message
           );
         }
       } finally {
+        clearTimeout(timeout);
+
         if (active) {
           setLoading(false);
+
+          timer = setTimeout(
+            fetchReadings,
+            POLL_INTERVAL
+          );
         }
       }
     }
 
-    // Fetch immediately when dashboard opens.
     fetchReadings();
-
-    // Refresh every 10 seconds.
-    const timer = setInterval(fetchReadings, 10000);
 
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
+      controller?.abort();
     };
   }, []);
 

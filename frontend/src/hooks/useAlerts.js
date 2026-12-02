@@ -1,12 +1,9 @@
+
 import { useEffect, useState } from "react";
 import { getAlerts } from "../services/api";
 
-/* =========================================================
-   ALERTS HOOK
-
-   Fetches alert incidents from the backend every 5 seconds.
-   Supports date and time filtering.
-   ========================================================= */
+const POLL_INTERVAL = 30000;
+const REQUEST_TIMEOUT = 30000;
 
 export default function useAlerts({
   startDate,
@@ -19,15 +16,31 @@ export default function useAlerts({
 
   useEffect(() => {
     let active = true;
+    let timer = null;
+    let controller = null;
 
     async function fetchIncidentAlerts() {
+      controller = new AbortController();
+
+      let timedOut = false;
+
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        controller?.abort();
+      }, REQUEST_TIMEOUT);
+
       try {
-        const data = await getAlerts({
-          startDate,
-          endDate,
-          startTime,
-          endTime,
-        });
+        const data = await getAlerts(
+          {
+            startDate,
+            endDate,
+            startTime,
+            endTime,
+          },
+          {
+            signal: controller.signal,
+          }
+        );
 
         if (active) {
           setIncidentAlerts(
@@ -38,20 +51,30 @@ export default function useAlerts({
         }
       } catch (error) {
         if (active) {
-          setAlertError(error.message);
+          setAlertError(
+            timedOut
+              ? "Alerts request timed out."
+              : error.message
+          );
+        }
+      } finally {
+        clearTimeout(timeout);
+
+        if (active) {
+          timer = setTimeout(
+            fetchIncidentAlerts,
+            POLL_INTERVAL
+          );
         }
       }
     }
 
-    // Fetch immediately.
     fetchIncidentAlerts();
-
-    // Refresh every 5 seconds.
-    const timer = setInterval(fetchIncidentAlerts, 5000);
 
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
+      controller?.abort();
     };
   }, [startDate, endDate, startTime, endTime]);
 

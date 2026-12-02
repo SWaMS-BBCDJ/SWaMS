@@ -1,12 +1,9 @@
+
 import { useEffect, useState } from "react";
 import { getLatestReading } from "../services/api";
 
-/* =========================================================
-   LATEST SENSOR READING HOOK
-
-   Fetches the latest live sensor reading every 5 seconds.
-   Checks whether readings are still being received.
-   ========================================================= */
+const POLL_INTERVAL = 15000;
+const REQUEST_TIMEOUT = 30000;
 
 export default function useLatestReading() {
   const [latestLiveReading, setLatestLiveReading] = useState(null);
@@ -14,10 +11,23 @@ export default function useLatestReading() {
 
   useEffect(() => {
     let active = true;
+    let timer = null;
+    let controller = null;
 
     async function fetchLatestReading() {
+      controller = new AbortController();
+
+      let timedOut = false;
+
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        controller?.abort();
+      }, REQUEST_TIMEOUT);
+
       try {
-        const data = await getLatestReading();
+        const data = await getLatestReading({
+          signal: controller.signal,
+        });
 
         if (active) {
           setLatestLiveReading(data);
@@ -25,29 +35,39 @@ export default function useLatestReading() {
         }
       } catch (error) {
         if (active) {
-          setLiveError(error.message);
+          setLiveError(
+            timedOut
+              ? "Latest reading request timed out."
+              : error.message
+          );
+        }
+      } finally {
+        clearTimeout(timeout);
+
+        // Schedule the next request only after
+        // the previous request has finished.
+        if (active) {
+          timer = setTimeout(
+            fetchLatestReading,
+            POLL_INTERVAL
+          );
         }
       }
     }
 
-    // Fetch immediately when the dashboard opens.
     fetchLatestReading();
-
-    // Refresh every 5 seconds.
-    const timer = setInterval(fetchLatestReading, 5000);
 
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
+      controller?.abort();
     };
   }, []);
 
-  // Calculate how old the latest reading is.
   const latestReadingAge = latestLiveReading?.timestamp
     ? Date.now() - new Date(latestLiveReading.timestamp).getTime()
     : Infinity;
 
-  // A reading received within 30 seconds is considered live.
   const isReceivingReadings =
     Number.isFinite(latestReadingAge) &&
     latestReadingAge >= 0 &&
