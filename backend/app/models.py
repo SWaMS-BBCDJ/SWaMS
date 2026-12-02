@@ -80,6 +80,82 @@ class AlertLog(db.Model):
     )
 
 
+class ErrorLog(db.Model):
+    __tablename__ = "error_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    parameter = db.Column(
+        db.String(20),
+        nullable=False
+    )
+
+    value = db.Column(
+        db.Float,
+        nullable=True
+    )
+
+    event_type = db.Column(
+        db.String(30),
+        nullable=False
+    )
+
+    message = db.Column(
+        db.String(255),
+        nullable=False
+    )
+
+    detected_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow
+    )
+
+
+class LiveReading(db.Model):
+    __tablename__ = "live_readings"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    pond_id = db.Column(
+        db.Integer,
+        db.ForeignKey("ponds.id"),
+        nullable=False,
+        unique=True
+    )
+
+    timestamp = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow
+    )
+
+    ph = db.Column(db.Float, nullable=True)
+    temperature = db.Column(db.Float, nullable=True)
+    turbidity = db.Column(db.Float, nullable=True)
+
+    ph_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="OK",
+        server_default="OK"
+    )
+
+    temperature_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="OK",
+        server_default="OK"
+    )
+
+    turbidity_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="OK",
+        server_default="OK"
+    )
+
+
 from werkzeug.security import generate_password_hash, check_password_hash
 
 class User(db.Model):
@@ -122,29 +198,6 @@ class SensorReading(db.Model):
     temperature = db.Column(db.Float, nullable=False)
     turbidity = db.Column(db.Float, nullable=False)
 
-
-
-class LiveReading(db.Model):
-    __tablename__ = "live_readings"
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    pond_id = db.Column(
-        db.Integer,
-        db.ForeignKey("ponds.id"),
-        nullable=False,
-        unique=True
-    )
-
-    timestamp = db.Column(
-        db.DateTime,
-        nullable=False,
-        default=datetime.utcnow
-    )
-
-    ph = db.Column(db.Float, nullable=False)
-    temperature = db.Column(db.Float, nullable=False)
-    turbidity = db.Column(db.Float, nullable=False)
 
 
 class HourlyReadingBuffer(db.Model):

@@ -10,7 +10,7 @@ from app.models import (
     Threshold,
     User,
     SMSCommand,
-    AlertLog,
+    ErrorLog,
 )
 
 PARAMETERS = ("ph", "temperature", "turbidity")
@@ -146,10 +146,11 @@ def format_message(breach):
     )
 
 
+
 def log_sensor_event(db, parameter, value, event_type, message):
     """
     Save an individual sensor detection, invalid reading,
-    or recognized sensor failure.
+    or recognized sensor failure to the error_logs table.
     """
 
     numeric_value = None
@@ -163,16 +164,15 @@ def log_sensor_event(db, parameter, value, event_type, message):
     except (TypeError, ValueError):
         pass
 
-    alert_log = AlertLog(
-        reading_id=None,
+    error_log = ErrorLog(
         parameter=parameter,
         value=numeric_value,
         event_type=event_type,
         message=message[:255],
-        sent_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        detected_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
 
-    db.session.add(alert_log)
+    db.session.add(error_log)
 
 def log_alerts(reading, breaches, db, values):
     """
@@ -345,10 +345,18 @@ def log_alerts(reading, breaches, db, values):
 
             parameter_record.recovered_at = None
 
-    # Mark parameters that are now safe.
+    # Mark parameters as recovered only when a valid reading
+    # was received and the parameter is no longer abnormal.
     for parameter_record in incident.parameters:
-        if parameter_record.parameter not in active_parameters:
+
+        parameter = parameter_record.parameter
+
+        # Do not recover an incident parameter if its sensor
+        # is missing or did not provide a valid reading.
+        if parameter not in values or values[parameter] is None:
+            continue
+
+        if parameter not in active_parameters:
             if parameter_record.recovered_at is None:
                 parameter_record.recovered_at = now
-
     print("========================================\n")

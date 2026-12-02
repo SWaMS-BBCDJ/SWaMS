@@ -10,6 +10,7 @@ from app import db
 from app.models import (
     User,
     AlertIncident,
+    ErrorLog,
     HourlyReadingBuffer,
     LiveReading,
     Pond,
@@ -127,12 +128,14 @@ def latest():
 
     return jsonify(
         ph=reading.ph,
+        ph_status=reading.ph_status,
         temperature=reading.temperature,
+        temperature_status=reading.temperature_status,
         turbidity=reading.turbidity,
+        turbidity_status=reading.turbidity_status,
         timestamp=reading.timestamp.isoformat() + "Z",
         is_anomalous=False,
     )
-
 
 # ==========================================
 # HISTORICAL SENSOR READINGS
@@ -190,8 +193,7 @@ def ingest():
     data = request.get_json(silent=True) or {}
 
     # ==========================================
-    # VALIDATE SENSOR READINGS
-    # AND RECORD INVALID SENSOR EVENTS
+    # 1. VALIDATE EACH SENSOR INDEPENDENTLY
     # ==========================================
 
     sensor_rules = {
@@ -210,14 +212,17 @@ def ingest():
     }
 
     sensor_values = {}
+    sensor_statuses = {}
     invalid_sensors = []
 
     for parameter, rules in sensor_rules.items():
 
         raw_value = data.get(parameter)
 
-        # Missing sensor value
+        # Missing or null reading
         if raw_value is None:
+            sensor_statuses[parameter] = "ERROR"
+
             invalid_sensors.append({
                 "parameter": parameter,
                 "value": None,
@@ -229,14 +234,16 @@ def ingest():
             })
             continue
 
-        # Convert sensor value to a number
+        # Convert to number
         try:
             value = float(raw_value)
 
         except (TypeError, ValueError):
+            sensor_statuses[parameter] = "ERROR"
+
             invalid_sensors.append({
                 "parameter": parameter,
-                "value": raw_value,
+                "value": None,
                 "event_type": "INVALID_READING",
                 "message": (
                     f"INVALID READING: {parameter} "
@@ -247,9 +254,11 @@ def ingest():
 
         # Reject NaN and infinity
         if not math.isfinite(value):
+            sensor_statuses[parameter] = "ERROR"
+
             invalid_sensors.append({
                 "parameter": parameter,
-                "value": raw_value,
+                "value": None,
                 "event_type": "INVALID_READING",
                 "message": (
                     f"INVALID READING: {parameter} "
@@ -260,6 +269,8 @@ def ingest():
 
         # DS18B20 disconnected/error sentinel
         if parameter == "temperature" and value == -127:
+            sensor_statuses[parameter] = "ERROR"
+
             invalid_sensors.append({
                 "parameter": parameter,
                 "value": value,
@@ -278,6 +289,8 @@ def ingest():
         if value < minimum or (
             maximum is not None and value > maximum
         ):
+            sensor_statuses[parameter] = "ERROR"
+
             invalid_sensors.append({
                 "parameter": parameter,
                 "value": value,
@@ -290,204 +303,289 @@ def ingest():
             })
             continue
 
+        # Valid reading
         sensor_values[parameter] = value
+        sensor_statuses[parameter] = "OK"
 
-    # Save invalid readings before rejecting the upload
-    if invalid_sensors:
+    all_sensors_valid = len(sensor_values) == 3
 
-        try:
-            for event in invalid_sensors:
-                log_sensor_event(
-                    db,
-                    event["parameter"],
-                    event["value"],
-                    event["event_type"],
-                    event["message"],
-                )
-
-            db.session.commit()
-
-        except Exception:
-            db.session.rollback()
-
-            current_app.logger.exception(
-                "Failed to save invalid sensor events"
-            )
-
-            return jsonify(
-                error="Failed to save sensor error logs"
-            ), 500
-
-        return jsonify(
-            error="Invalid sensor readings detected",
-            invalid_sensors=invalid_sensors,
-        ), 400
-
-    # All three sensor readings passed validation
-    ph = sensor_values["ph"]
-    temperature = sensor_values["temperature"]
-    turbidity = sensor_values["turbidity"]
+    # ==========================================
+    # 2. CHECK POND CONFIGURATION
+    # ==========================================
 
     pond = Pond.query.first()
 
     if pond is None:
         return jsonify(error="no pond configured"), 409
 
-    # Current measurement timestamp (UTC, stored as naive datetime)
-    measurement_time = datetime.now(timezone.utc).replace(tzinfo=None)
-
-    # Convert measurement time to Philippine time
-    measurement_time_ph = measurement_time.replace(
-        tzinfo=timezone.utc
-    ).astimezone(ZoneInfo("Asia/Manila"))
-
-    # Get the beginning of the current Philippine-time hour
-    hour_start_ph = measurement_time_ph.replace(
-        minute=0,
-        second=0,
-        microsecond=0,
-    )
-
-    # Store the hour start in UTC
-    hour_start_utc = (
-        hour_start_ph
-        .astimezone(timezone.utc)
-        .replace(tzinfo=None)
-    )
-
     # ==========================================
-    # 1. SAVE INDIVIDUAL SENSOR READING
+    # 3. RECORD SENSOR ERRORS AND RECOVERIES
     # ==========================================
 
-    sensor_reading = SensorReading(
-        pond_id=pond.id,
-        timestamp=measurement_time,
-        ph=ph,
-        temperature=temperature,
-        turbidity=turbidity,
-    )
+    try:
 
-    db.session.add(sensor_reading)
-
-    # ==========================================
-    # 2. UPDATE LIVE READING
-    # ==========================================
-
-    live_reading = LiveReading.query.filter_by(
-        pond_id=pond.id
-    ).first()
-
-    if live_reading is None:
-        live_reading = LiveReading(
-            pond_id=pond.id,
-            timestamp=measurement_time,
-            ph=ph,
-            temperature=temperature,
-            turbidity=turbidity,
+        error_types = (
+            "SENSOR_FAILURE",
+            "INVALID_READING",
         )
-        db.session.add(live_reading)
-    else:
-        live_reading.timestamp = measurement_time
-        live_reading.ph = ph
-        live_reading.temperature = temperature
-        live_reading.turbidity = turbidity
 
-    # ==========================================
-    # 3. UPDATE CURRENT HOURLY BUFFER
-    # ==========================================
+        for event in invalid_sensors:
 
-    finalized_reading = Reading.query.filter_by(
-        pond_id=pond.id,
-        timestamp=hour_start_utc + timedelta(hours=1),
-    ).first()
+            parameter = event["parameter"]
 
-    if finalized_reading is None:
+            latest_event = ErrorLog.query.filter_by(
+                parameter=parameter
+            ).order_by(
+                ErrorLog.detected_at.desc(),
+                ErrorLog.id.desc(),
+            ).first()
 
-        buffer = HourlyReadingBuffer.query.filter_by(
-            pond_id=pond.id,
-            hour_start=hour_start_utc,
+            # Avoid creating a new error log every upload
+            # while the same sensor remains faulty.
+            if (
+                latest_event is None
+                or latest_event.event_type not in error_types
+            ):
+                log_sensor_event(
+                    db,
+                    parameter,
+                    event["value"],
+                    event["event_type"],
+                    event["message"],
+                )
+
+        # Record recovery only when the sensor has a
+        # valid reading after a previously logged error.
+        for parameter in sensor_values:
+
+            latest_event = ErrorLog.query.filter_by(
+                parameter=parameter
+            ).order_by(
+                ErrorLog.detected_at.desc(),
+                ErrorLog.id.desc(),
+            ).first()
+
+            if (
+                latest_event is not None
+                and latest_event.event_type in error_types
+            ):
+                log_sensor_event(
+                    db,
+                    parameter,
+                    sensor_values[parameter],
+                    "SENSOR_RECOVERED",
+                    (
+                        f"SENSOR RECOVERED: {parameter} "
+                        "sensor is providing valid readings again."
+                    ),
+                )
+
+        # ==========================================
+        # 4. UPDATE LIVE READING
+        # ==========================================
+
+        measurement_time = datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None)
+
+        live_reading = LiveReading.query.filter_by(
+            pond_id=pond.id
         ).first()
 
-        if buffer is None:
-            buffer = HourlyReadingBuffer(
+        if live_reading is None:
+
+            live_reading = LiveReading(
                 pond_id=pond.id,
-                hour_start=hour_start_utc,
+                timestamp=measurement_time,
+
+                # No previous value exists for a failed sensor.
+                ph=sensor_values.get("ph"),
+                temperature=sensor_values.get("temperature"),
+                turbidity=sensor_values.get("turbidity"),
+
+                ph_status=sensor_statuses["ph"],
+                temperature_status=sensor_statuses["temperature"],
+                turbidity_status=sensor_statuses["turbidity"],
+            )
+
+            db.session.add(live_reading)
+
+        else:
+
+            live_reading.timestamp = measurement_time
+
+            # Update only valid values.
+            # Preserve the last valid numeric value for failed sensors.
+            if "ph" in sensor_values:
+                live_reading.ph = sensor_values["ph"]
+
+            if "temperature" in sensor_values:
+                live_reading.temperature = sensor_values["temperature"]
+
+            if "turbidity" in sensor_values:
+                live_reading.turbidity = sensor_values["turbidity"]
+
+            # Always update the individual sensor statuses.
+            live_reading.ph_status = sensor_statuses["ph"]
+            live_reading.temperature_status = sensor_statuses["temperature"]
+            live_reading.turbidity_status = sensor_statuses["turbidity"]
+
+        # ==========================================
+        # 5. SAVE COMPLETE SENSOR READINGS ONLY
+        # ==========================================
+
+        if all_sensors_valid:
+
+            ph = sensor_values["ph"]
+            temperature = sensor_values["temperature"]
+            turbidity = sensor_values["turbidity"]
+
+            sensor_reading = SensorReading(
+                pond_id=pond.id,
+                timestamp=measurement_time,
                 ph=ph,
                 temperature=temperature,
                 turbidity=turbidity,
             )
-            db.session.add(buffer)
+
+            db.session.add(sensor_reading)
+
+            # ==========================================
+            # 6. UPDATE CURRENT HOURLY BUFFER
+            # ==========================================
+
+            measurement_time_ph = measurement_time.replace(
+                tzinfo=timezone.utc
+            ).astimezone(ZoneInfo("Asia/Manila"))
+
+            hour_start_ph = measurement_time_ph.replace(
+                minute=0,
+                second=0,
+                microsecond=0,
+            )
+
+            hour_start_utc = (
+                hour_start_ph
+                .astimezone(timezone.utc)
+                .replace(tzinfo=None)
+            )
+
+            finalized_reading = Reading.query.filter_by(
+                pond_id=pond.id,
+                timestamp=hour_start_utc + timedelta(hours=1),
+            ).first()
+
+            if finalized_reading is None:
+
+                buffer = HourlyReadingBuffer.query.filter_by(
+                    pond_id=pond.id,
+                    hour_start=hour_start_utc,
+                ).first()
+
+                if buffer is None:
+
+                    buffer = HourlyReadingBuffer(
+                        pond_id=pond.id,
+                        hour_start=hour_start_utc,
+                        ph=ph,
+                        temperature=temperature,
+                        turbidity=turbidity,
+                    )
+
+                    db.session.add(buffer)
+
+                else:
+
+                    # Keep the latest complete valid reading
+                    # received during this hour.
+                    buffer.ph = ph
+                    buffer.temperature = temperature
+                    buffer.turbidity = turbidity
+
+            else:
+                print(
+                    "HOURLY BUFFER NOT RECREATED: "
+                    f"Hour already finalized for {hour_start_utc}"
+                )
 
         else:
-            # Keep the latest valid reading received this hour.
-            buffer.ph = ph
-            buffer.temperature = temperature
-            buffer.turbidity = turbidity
 
-    else:
-        print(
-            f"HOURLY BUFFER NOT RECREATED: "
-            f"Hour already finalized for {hour_start_utc}"
+            print(
+                "PARTIAL SENSOR UPLOAD: "
+                f"Valid sensors: {list(sensor_values.keys())}; "
+                f"Invalid sensors: "
+                f"{[event['parameter'] for event in invalid_sensors]}"
+            )
+
+        # ==========================================
+        # 7. EVALUATE VALID SENSOR VALUES
+        # ==========================================
+
+        breaches = evaluate(sensor_values)
+
+        print("DEBUG VALID SENSOR VALUES:", sensor_values)
+        print("DEBUG SENSOR STATUSES:", sensor_statuses)
+        print("DEBUG UPLOAD BREACHES:", breaches)
+        print("DEBUG UPLOAD LIMITS:", get_limits())
+
+        # This temporary Reading is used only for alert logging.
+        # It is not inserted into historical readings.
+        alert_reading = Reading(
+            pond_id=pond.id,
+            timestamp=measurement_time,
+            ph=sensor_values.get("ph"),
+            temperature=sensor_values.get("temperature"),
+            turbidity=sensor_values.get("turbidity"),
+            is_anomalous=bool(breaches),
         )
 
-    # ==========================================
-    # 4. EVALUATE CURRENT SENSOR VALUES
-    # ==========================================
+        log_alerts(
+            alert_reading,
+            breaches,
+            db,
+            sensor_values,
+        )
 
-    breaches = evaluate({
-        "ph": ph,
-        "temperature": temperature,
-        "turbidity": turbidity,
-    })
+        active_incident = AlertIncident.query.filter_by(
+            pond_id=pond.id,
+            status="ACTIVE",
+        ).order_by(
+            AlertIncident.detected_at.desc()
+        ).first()
 
-    print("DEBUG UPLOAD VALUES:", ph, temperature, turbidity)
-    print("DEBUG UPLOAD BREACHES:", breaches)
-    print("DEBUG UPLOAD LIMITS:", get_limits())
+        if active_incident:
+            queue_initial_critical_sms(
+                active_incident,
+                breaches,
+            )
 
-    # Keep the existing alert logging behavior for now.
-    # This temporary Reading object is NOT saved as history.
-    alert_reading = Reading(
-        pond_id=pond.id,
-        timestamp=measurement_time,
-        ph=ph,
-        temperature=temperature,
-        turbidity=turbidity,
-        is_anomalous=bool(breaches),
-    )
+        # ==========================================
+        # 8. COMMIT DATABASE CHANGES
+        # ==========================================
 
-    log_alerts(
-        alert_reading,
-        breaches,
-        db,
-        {
-            "ph": ph,
-            "temperature": temperature,
-            "turbidity": turbidity,
-        },
-    )
+        db.session.commit()
 
-    active_incident = AlertIncident.query.filter_by(
-        pond_id=pond.id,
-        status="ACTIVE",
-    ).order_by(
-        AlertIncident.detected_at.desc()
-    ).first()
+        return jsonify(
+            id=live_reading.id,
+            partial=not all_sensors_valid,
+            sensor_statuses=sensor_statuses,
+            invalid_sensors=invalid_sensors,
+            is_anomalous=bool(breaches),
+            breaches=breaches,
+            alerts=[
+                breach["parameter"]
+                for breach in breaches
+            ],
+        ), 201
 
-    if active_incident:
-        queue_initial_critical_sms(active_incident, breaches)
+    except Exception:
 
-    # ==========================================
-    # 5. SAVE DATABASE CHANGES
-    # ==========================================
+        db.session.rollback()
 
-    db.session.commit()
+        current_app.logger.exception(
+            "Failed to process sensor upload"
+        )
 
-    return jsonify(
-        id=live_reading.id,
-        is_anomalous=bool(breaches),
-        breaches=breaches,
-        alerts=[
-            breach["parameter"]
-            for breach in breaches
-        ],
-    ), 201
+        return jsonify(
+            error="Failed to process sensor upload"
+        ), 500
