@@ -13,13 +13,18 @@ class Config:
 
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
-        "pool_recycle": 300,
-        "pool_size": 5,
+        "pool_recycle": 120,
+        "pool_size": 3,
         "max_overflow": 2,
         "pool_timeout": 10,
+        "pool_use_lifo": True,
         "connect_args": {
             "sslmode": "require",
-            "connect_timeout": 10
+            "connect_timeout": 10,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3
         }
     }
 
