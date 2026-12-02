@@ -214,7 +214,7 @@ def update_sms_command_result(command_id):
         is_critical_incident_sms = (
             command.incident_id is not None
             and (
-                command.message.startswith("SWaMS CRITICAL ALERT:")
+                command.message.startswith("SWaMS ALERT:")
                 or command.message.startswith("SWaMS CRITICAL REMINDER:")
             )
         )
