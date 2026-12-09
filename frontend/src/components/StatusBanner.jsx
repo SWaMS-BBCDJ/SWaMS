@@ -23,7 +23,7 @@ function StatusBanner({ status, parameterStatuses = [] }) {
   if (normalizedStatus === "SAFE") {
     statusClass = "safe-status";
     displayStatus = "SAFE";
-    subtext = "3 of 3 parameters in safe condition";
+    subtext = "3 of 3 parameters in normal condition";
   } else if (normalizedStatus === "WARNING") {
     statusClass = "warning-status";
     displayStatus = "WARNING";
