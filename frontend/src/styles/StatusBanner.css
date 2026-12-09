@@ -91,3 +91,86 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+
+
+
+.status-banner-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.status-title {
+  font-size: 50px;
+  font-weight: 800;
+}
+
+.status-details {
+  text-align: center;
+}
+
+.status-count {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.status-subtext {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 5px;
+}
+
+.status-instruction {
+  font-size: 12px;
+  margin: 5px 0 0;
+}
+
+.parameter-status-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+  width: 100%;
+}
+
+.parameter-status-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.08);
+  font-weight: 600;
+}
+
+.parameter-status-label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.parameter-danger {
+  color: #dc2626;
+}
+
+.parameter-warning {
+  color: #d97706;
+}
+
+.parameter-safe {
+  color: #16a34a;
+}
+
+.parameter-unknown {
+  color: #6b7280;
+}
+
+@media (max-width: 500px) {
+  .parameter-status-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 
 import useSensorReadings from "../hooks/useSensorReadings";
@@ -10,7 +11,6 @@ import useWaterQualityStatus from "../hooks/useWaterQualityStatus";
 import useSortedAlerts from "../hooks/useSortedAlerts";
 import useDateTimeFilters from "../hooks/useDateTimeFilters";
 
-// Dashboard components
 import Header from "../components/Header";
 import DashboardMessages from "../components/DashboardMessages";
 import StatusBanner from "../components/StatusBanner";
@@ -20,7 +20,6 @@ import HistoricalReadingsSection from "../components/HistoricalReadingsSection";
 import MonitoringPanels from "../components/MonitoringPanels";
 import DateFilter from "../components/DateFilter";
 
-// Dashboard styles
 import "../styles/Dashboard.css";
 import "../styles/index.css";
 
@@ -33,10 +32,7 @@ function Dashboard() {
     latestReadingStatus,
   } = useLatestReading();
 
-  const {
-    thresholds,
-    thresholdError,
-  } = useThresholds();
+  const { thresholds, thresholdError } = useThresholds();
 
   const {
     startDate,
@@ -50,18 +46,14 @@ function Dashboard() {
     clearDateFilter,
   } = useDateTimeFilters();
 
-  const {
-    incidentAlerts,
-    alertError,
-  } = useAlerts({
+  const { incidentAlerts, alertError } = useAlerts({
     startDate,
     endDate,
     startTime,
     endTime,
   });
 
-  const [selectedParameter, setSelectedParameter] =
-    useState("ph");
+  const [selectedParameter, setSelectedParameter] = useState("ph");
 
   const liveReading = latestLiveReading;
 
@@ -88,23 +80,17 @@ function Dashboard() {
     thresholds,
   });
 
-  const dangerParameters = [
-    { name: "pH LEVEL", status: phStatus },
-    { name: "TEMPERATURE", status: temperatureStatus },
-    { name: "TURBIDITY", status: turbidityStatus },
-  ]
-    .filter(
-      (parameter) =>
-        String(parameter.status).toUpperCase() === "DANGER"
-    )
-    .map((parameter) => parameter.name);
+  const parameterStatuses = [
+    { name: "pH", status: phStatus },
+    { name: "Temperature", status: temperatureStatus },
+    { name: "Turbidity", status: turbidityStatus },
+  ];
 
   const currentAlerts = useSortedAlerts(incidentAlerts);
 
   return (
     <div className="app">
       <main className="dashboard-main">
-
         <Header />
 
         <DashboardMessages
@@ -115,10 +101,10 @@ function Dashboard() {
         />
 
         <div className="status-summary-grid">
-          <StatusBanner 
-          status={overallStatus}
-          dangerParameters={dangerParameters}
-           />
+          <StatusBanner
+            status={overallStatus}
+            parameterStatuses={parameterStatuses}
+          />
 
           <LatestReading
             reading={liveReading}
@@ -147,7 +133,6 @@ function Dashboard() {
         />
 
         <section className="dashboard-content-grid">
-
           <HistoricalReadingsSection
             readings={filteredReadings}
             thresholds={thresholds}
@@ -160,7 +145,6 @@ function Dashboard() {
             currentAlerts={currentAlerts}
             alertError={alertError}
           />
-
         </section>
       </main>
     </div>
