@@ -10,7 +10,6 @@ from app.models import (
     Threshold,
     User,
     SMSCommand,
-    ErrorLog,
 )
 
 PARAMETERS = ("ph", "temperature", "turbidity")
@@ -146,33 +145,6 @@ def format_message(breach):
     )
 
 
-
-def log_sensor_event(db, parameter, value, event_type, message):
-    """
-    Save an individual sensor detection, invalid reading,
-    or recognized sensor failure to the error_logs table.
-    """
-
-    numeric_value = None
-
-    try:
-        converted = float(value)
-
-        if math.isfinite(converted):
-            numeric_value = converted
-
-    except (TypeError, ValueError):
-        pass
-
-    error_log = ErrorLog(
-        parameter=parameter,
-        value=numeric_value,
-        event_type=event_type,
-        message=message[:255],
-        detected_at=datetime.now(timezone.utc).replace(tzinfo=None),
-    )
-
-    db.session.add(error_log)
 
 def log_alerts(reading, breaches, db, values):
     """

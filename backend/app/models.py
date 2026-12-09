@@ -53,65 +53,6 @@ class Threshold(db.Model):
     warning_min = db.Column(db.Float, nullable=True)
     warning_max = db.Column(db.Float, nullable=True)
 
-class AlertLog(db.Model):
-    __tablename__ = "alert_logs"
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    reading_id = db.Column(
-        db.Integer,
-        db.ForeignKey("hourly_readings.id"),
-        nullable=True
-    )
-
-    parameter = db.Column(db.String(20))
-    value = db.Column(db.Float)
-    message = db.Column(db.String(255))
-
-    event_type = db.Column(
-        db.String(30),
-        nullable=False,
-        default="ABNORMAL_READING"
-    )
-
-    sent_at = db.Column(
-        db.DateTime,
-        default=datetime.utcnow
-    )
-
-
-class ErrorLog(db.Model):
-    __tablename__ = "error_logs"
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    parameter = db.Column(
-        db.String(20),
-        nullable=False
-    )
-
-    value = db.Column(
-        db.Float,
-        nullable=True
-    )
-
-    event_type = db.Column(
-        db.String(30),
-        nullable=False
-    )
-
-    message = db.Column(
-        db.String(255),
-        nullable=False
-    )
-
-    detected_at = db.Column(
-        db.DateTime,
-        nullable=False,
-        default=datetime.utcnow
-    )
-
-
 class LiveReading(db.Model):
     __tablename__ = "live_readings"
 

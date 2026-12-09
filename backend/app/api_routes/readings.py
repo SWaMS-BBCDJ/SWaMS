@@ -1,4 +1,4 @@
-from app.api_routes.helpers import token_required
+from app.api_routes.helpers import token_required, device_key_required
 import math
 
 from datetime import date, datetime, time, timedelta, timezone
@@ -10,7 +10,6 @@ from app import db
 from app.models import (
     User,
     AlertIncident,
-    ErrorLog,
     HourlyReadingBuffer,
     LiveReading,
     Pond,
@@ -24,7 +23,6 @@ from app.services.thresholds import (
     evaluate,
     log_alerts,
     get_limits,
-    log_sensor_event,
 )
 
 
@@ -183,12 +181,8 @@ def history():
 # ==========================================
 
 @main.post("/api/readings")
+@device_key_required
 def ingest():
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -319,70 +313,10 @@ def ingest():
         return jsonify(error="no pond configured"), 409
 
     # ==========================================
-    # 3. RECORD SENSOR ERRORS AND RECOVERIES
+    # 3. UPDATE LIVE READING
     # ==========================================
 
     try:
-
-        error_types = (
-            "SENSOR_FAILURE",
-            "INVALID_READING",
-        )
-
-        for event in invalid_sensors:
-
-            parameter = event["parameter"]
-
-            latest_event = ErrorLog.query.filter_by(
-                parameter=parameter
-            ).order_by(
-                ErrorLog.detected_at.desc(),
-                ErrorLog.id.desc(),
-            ).first()
-
-            # Avoid creating a new error log every upload
-            # while the same sensor remains faulty.
-            if (
-                latest_event is None
-                or latest_event.event_type not in error_types
-            ):
-                log_sensor_event(
-                    db,
-                    parameter,
-                    event["value"],
-                    event["event_type"],
-                    event["message"],
-                )
-
-        # Record recovery only when the sensor has a
-        # valid reading after a previously logged error.
-        for parameter in sensor_values:
-
-            latest_event = ErrorLog.query.filter_by(
-                parameter=parameter
-            ).order_by(
-                ErrorLog.detected_at.desc(),
-                ErrorLog.id.desc(),
-            ).first()
-
-            if (
-                latest_event is not None
-                and latest_event.event_type in error_types
-            ):
-                log_sensor_event(
-                    db,
-                    parameter,
-                    sensor_values[parameter],
-                    "SENSOR_RECOVERED",
-                    (
-                        f"SENSOR RECOVERED: {parameter} "
-                        "sensor is providing valid readings again."
-                    ),
-                )
-
-        # ==========================================
-        # 4. UPDATE LIVE READING
-        # ==========================================
 
         measurement_time = datetime.now(
             timezone.utc

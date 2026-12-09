@@ -7,7 +7,7 @@ from flask import current_app, jsonify, request
 from app import db
 from app.models import SMSCommand, AlertIncident
 from app.api_routes import main
-from app.api_routes.helpers import get_operator_account
+from app.api_routes.helpers import get_operator_account, device_key_required
 
 
 # ==========================================
@@ -15,12 +15,8 @@ from app.api_routes.helpers import get_operator_account
 # ==========================================
 
 @main.post("/api/device/sms-alerts")
+@device_key_required
 def queue_sensor_alert_sms():
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -69,12 +65,8 @@ def queue_sensor_alert_sms():
 # ==========================================
 
 @main.post("/api/device/sms-commands/next")
+@device_key_required
 def get_next_sms_command():
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     command = SMSCommand.query.filter_by(
         status="PENDING"
@@ -115,12 +107,8 @@ def get_next_sms_command():
 # ==========================================
 
 @main.post("/api/device/sms-commands/<int:command_id>/start")
+@device_key_required
 def start_sms_command(command_id):
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     command = db.session.get(SMSCommand, command_id)
 
@@ -167,12 +155,8 @@ def start_sms_command(command_id):
 # ==========================================
 
 @main.post("/api/device/sms-commands/<int:command_id>/result")
+@device_key_required
 def update_sms_command_result(command_id):
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     command = db.session.get(SMSCommand, command_id)
 
@@ -262,12 +246,8 @@ def update_sms_command_result(command_id):
 # ==========================================
 
 @main.post("/api/device/sms/receive")
+@device_key_required
 def receive_incoming_sms():
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     data = request.get_json(silent=True) or {}
 

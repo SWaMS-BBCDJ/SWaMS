@@ -42,7 +42,6 @@ TABLE_ORDER = [
     "users",
     "readings",
     "thresholds",
-    "alert_logs",
     "sensor_readings",
     "live_readings",
     "hourly_reading_buffer",

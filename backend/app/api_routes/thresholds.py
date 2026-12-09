@@ -7,7 +7,7 @@ from app.models import Threshold
 from app.services.thresholds import get_limits
 
 from app.api_routes import main
-from app.api_routes.helpers import token_required, admin_required
+from app.api_routes.helpers import token_required, admin_required, device_key_required
 
 
 @main.get("/api/settings/thresholds")
@@ -30,12 +30,8 @@ def get_threshold_settings():
 
 
 @main.get("/api/device/thresholds")
+@device_key_required
 def get_device_thresholds():
-
-    key = request.headers.get("X-Device-Key")
-
-    if key != current_app.config["DEVICE_API_KEY"]:
-        return jsonify(error="unauthorized"), 401
 
     return jsonify(get_limits()), 200
 

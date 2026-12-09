@@ -3,7 +3,7 @@ import random
 from datetime import datetime, timedelta
 
 from app import create_app, db
-from app.models import AlertLog, Pond, Reading, Threshold
+from app.models import Pond, Reading, Threshold
 
 random.seed(42)  # deterministic — same data every run
 
@@ -28,7 +28,7 @@ with app.app_context():
         temp = round(28.4 + 1.6 * __import__("math").sin((hour / 24) * 2 * 3.14159) + random.gauss(0, 0.3), 2)
         turb = round(max(1.0, random.gauss(22, 6)), 2)
 
-        # inject occasional breaches so the alert log and charts have content
+        # Inject occasional threshold breaches for demo reading history.
         if random.random() < 0.03:
             turb = round(random.uniform(60, 95), 2)
         if random.random() < 0.02:
@@ -47,13 +47,5 @@ with app.app_context():
         db.session.add(r)
         db.session.flush()  # assigns r.id without committing yet
 
-        for p in breaches:
-            val = {"ph": ph, "temperature": temp, "turbidity": turb}[p]
-            db.session.add(AlertLog(
-                reading_id=r.id, parameter=p, value=val,
-                message=f"{p} out of safe range: {val}",
-                sent_at=ts,
-            ))
-
     db.session.commit()
-    print(f"Inserted {COUNT} readings and {AlertLog.query.count()} alert entries.")
+    print(f"Inserted {COUNT} readings.")

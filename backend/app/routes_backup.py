@@ -20,7 +20,6 @@ from sqlalchemy.orm import selectinload
 from app import db
 from app.models import (
     AlertIncident,
-    AlertLog,
     HourlyReadingBuffer,
     IncidentParameter,
     LiveReading,
@@ -34,7 +33,6 @@ from app.services.thresholds import (
     evaluate, 
     log_alerts,
     get_limits, 
-    log_sensor_event, 
 )
 
 
@@ -562,32 +560,8 @@ def ingest():
 
         sensor_values[parameter] = value
 
-    # Save invalid readings before rejecting the upload
+    # Reject invalid readings without persisting sensor-error logs.
     if invalid_sensors:
-
-        try:
-            for event in invalid_sensors:
-                log_sensor_event(
-                    db,
-                    event["parameter"],
-                    event["value"],
-                    event["event_type"],
-                    event["message"],
-                )
-
-            db.session.commit()
-
-        except Exception:
-            db.session.rollback()
-
-            current_app.logger.exception(
-                "Failed to save invalid sensor events"
-            )
-
-            return jsonify(
-                error="Failed to save sensor error logs"
-            ), 500
-
         return jsonify(
             error="Invalid sensor readings detected",
             invalid_sensors=invalid_sensors,

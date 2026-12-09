@@ -1,4 +1,5 @@
 
+import hmac
 from functools import wraps
 import re
 
@@ -11,6 +12,28 @@ from sqlalchemy import func
 
 from app import db
 from app.models import User, AlertIncident, IncidentParameter
+
+
+def device_key_required(f):
+    """Require a configured device key and a matching X-Device-Key header."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        expected_key = current_app.config.get("DEVICE_API_KEY")
+        provided_key = request.headers.get("X-Device-Key")
+
+        if (
+            not isinstance(expected_key, str)
+            or not expected_key.strip()
+            or not isinstance(provided_key, str)
+            or not provided_key.strip()
+            or not hmac.compare_digest(provided_key, expected_key)
+        ):
+            return jsonify(error="unauthorized"), 401
+
+        return f(*args, **kwargs)
+
+    return decorated
 
 
 def get_authenticated_user():
