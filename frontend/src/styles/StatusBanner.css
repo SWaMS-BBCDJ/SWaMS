@@ -75,3 +75,19 @@
   letter-spacing: 1px;
   color: #64748B;
 }
+
+.status-banner-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.status-subtext {
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
