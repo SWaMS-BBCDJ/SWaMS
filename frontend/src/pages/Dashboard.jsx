@@ -88,6 +88,17 @@ function Dashboard() {
     thresholds,
   });
 
+  const dangerParameters = [
+    { name: "pH LEVEL", status: phStatus },
+    { name: "TEMPERATURE", status: temperatureStatus },
+    { name: "TURBIDITY", status: turbidityStatus },
+  ]
+    .filter(
+      (parameter) =>
+        String(parameter.status).toUpperCase() === "DANGER"
+    )
+    .map((parameter) => parameter.name);
+
   const currentAlerts = useSortedAlerts(incidentAlerts);
 
   return (
@@ -104,7 +115,10 @@ function Dashboard() {
         />
 
         <div className="status-summary-grid">
-          <StatusBanner status={overallStatus} />
+          <StatusBanner 
+          status={overallStatus}
+          dangerParameters={dangerParameters}
+           />
 
           <LatestReading
             reading={liveReading}
